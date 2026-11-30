@@ -5,7 +5,9 @@
         <meta charset="utf-8">
         <meta content="width=device-width, initial-scale=1.0" name="viewport">
         <title>Tools Toko</title>
-        <link href="css/style.css?v=19" rel="stylesheet">
+        <link href="css/style.css?v=17" rel="stylesheet">
+        <link href="css/pages/master.css?v=16" rel="stylesheet">
+        <link href="css/pages/home.css?v=18" rel="stylesheet">
     </head>
     <body>
         <!-- =========================
@@ -108,52 +110,83 @@
             <!-- =====================
                  HOME
                  ====================== -->
-            <section class="page" id="page-home">
-    <section class="home-hero">
-        <div class="hero-content">
-            <div class="hero-icon">🛠️</div>
-            <div>
-                <h2>Selamat Datang 👋</h2>
-                <p>Kelola kebutuhan operasional toko dalam satu aplikasi.</p>
-            </div>
-        </div>
-    </section>
-
-    <section class="fast-menu">
-        <div class="section-title">
-            <div class="title-icon">⚡</div>
-            <h2>Fast Menu</h2>
-        </div>
-        <div class="fast-grid">
-            <!-- CEK HARGA -->
-            <button class="fast-card price-card" data-page="cek-harga">
-                <div class="fast-card-icon">💰</div>
-                <div class="fast-card-content">
-                    <h3>Cek Harga</h3>
-                    <p>Cek harga produk dengan cepat</p>
-                </div>
-                <div class="fast-arrow">→</div>
-            </button>
-            <!-- CEK STOK -->
-            <button class="fast-card stock-card" data-page="cek-stok">
-                <div class="fast-card-icon">📦</div>
-                <div class="fast-card-content">
-                    <h3>Cek Stok</h3>
-                    <p>Lihat stok melalui Planogram 1</p>
-                </div>
-                <div class="fast-arrow">→</div>
-            </button>
-        </div>
-    </section>
-</section>
-            <!-- =====================
-                 MASTER DATA
-                 ====================== -->
             <section
                 aria-busy="false"
                 class="page"
-                data-page-fragment="master-data"
-                id="page-master-data"></section>
+                data-page-fragment="home"
+                id="page-home"></section>
+            <!-- =====================
+                 MASTER DATA
+                 ====================== -->
+            <section class="page" id="page-master-data">
+                <div class="page-header">
+                    <div class="page-header-icon">🗃️</div>
+                    <div>
+                        <h2>Master Data</h2>
+                        <p>Pusat pengelolaan data utama aplikasi.</p>
+                    </div>
+                </div>
+                <div class="master-product">
+                    <div class="master-toolbar">
+                        <div class="master-info">
+                            <h3>🗃️ Master Produk</h3>
+                            <p id="masterProductInfo">Belum ada data produk.</p>
+                        </div>
+                        <div class="master-actions">
+                            <label class="upload-button" for="productFile">
+                                📂 Upload Excel
+                            </label>
+                            <input
+                                accept=".xlsx,.xls,.csv"
+                                hidden=""
+                                id="productFile"
+                                type="file">
+                            <button class="clear-button" id="clearProductData">
+                                🗑️ Hapus Data
+                            </button>
+                        </div>
+                    </div>
+                    <!-- SEARCH -->
+                    <div class="master-search tools-search">
+                        <input
+                            id="productSearch"
+                            placeholder="Search...."
+                            type="search">
+                    </div>
+                    <!-- TABLE -->
+                    <div class="product-table-wrapper">
+                        <table class="product-table">
+                            <thead>
+                                <tr>
+                                    <th>No.</th>
+                                    <th>Kode</th>
+                                    <th>Nama</th>
+                                    <th>Principle</th>
+                                    <th>Nama Principle</th>
+                                    <th>Supplier</th>
+                                    <th>Nama Supplier</th>
+                                    <th>Kategori</th>
+                                    <th>Hpp</th>
+                                    <th>Hrg1</th>
+                                    <th>Hrg2</th>
+                                    <th>Hrg3</th>
+                                </tr>
+                            </thead>
+                            <tbody id="productTableBody">
+                                <tr>
+                                    <td class="product-empty" colspan="12">Belum ada data.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <!-- PAGINATION -->
+                    <div class="product-pagination">
+                        <button id="prevProductPage">← Sebelumnya</button>
+                        <span id="productPageInfo">Halaman 0</span>
+                        <button id="nextProductPage">Berikutnya →</button>
+                    </div>
+                </div>
+            </section>
             <!-- =====================
                  STOK TOKO
                  ====================== -->
@@ -173,87 +206,35 @@
             <!-- =====================
                  GUDANG
                  ====================== -->
-            <section class="page" id="page-gudang">
-    <div class="page-header">
-        <div class="page-header-icon">🏬</div>
-        <div>
-            <h2>Gudang</h2>
-            <p>Pengelolaan stok dan planogram.</p>
-        </div>
-    </div>
-
-    <div class="empty-card">
-        <div class="empty-icon">🏬</div>
-        <h3>Gudang</h3>
-        <div class="development-status" role="status">
-            <span aria-hidden="true" class="development-status-icon">🛠️</span>
-            <span>Fitur dalam pengembangan</span>
-        </div>
-    </div>
-</section>
+            <section
+                aria-busy="false"
+                class="page"
+                data-page-fragment="gudang"
+                id="page-gudang"></section>
             <!-- =====================
                  TOKO
                  ====================== -->
-            <section class="page" id="page-toko">
-    <div class="page-header">
-        <div class="page-header-icon">🏪</div>
-        <div>
-            <h2>Toko</h2>
-            <p>Fitur operasional toko.</p>
-        </div>
-    </div>
-
-    <div class="empty-card">
-        <div class="empty-icon">🏪</div>
-        <h3>Toko</h3>
-        <div class="development-status" role="status">
-            <span aria-hidden="true" class="development-status-icon">🛠️</span>
-            <span>Fitur dalam pengembangan</span>
-        </div>
-    </div>
-</section>
+            <section
+                aria-busy="false"
+                class="page"
+                data-page-fragment="toko"
+                id="page-toko"></section>
             <!-- =====================
                  LAPORAN
                  ====================== -->
-            <section class="page" id="page-laporan">
-    <div class="page-header">
-        <div class="page-header-icon">📊</div>
-        <div>
-            <h2>Laporan</h2>
-            <p>Berbagai laporan operasional toko.</p>
-        </div>
-    </div>
-
-    <div class="empty-card">
-        <div class="empty-icon">📊</div>
-        <h3>Laporan</h3>
-        <div class="development-status" role="status">
-            <span aria-hidden="true" class="development-status-icon">🛠️</span>
-            <span>Fitur dalam pengembangan</span>
-        </div>
-    </div>
-</section>     
+            <section
+                aria-busy="false"
+                class="page"
+                data-page-fragment="laporan"
+                id="page-laporan"></section>     
             <!-- =====================
                  ADMIN
                  ====================== -->
-            <section class="page" id="page-admin">
-    <div class="page-header">
-        <div class="page-header-icon">👤</div>
-        <div>
-            <h2>Admin</h2>
-            <p>Pengelolaan data operasional.</p>
-        </div>
-    </div>
-
-    <div class="empty-card">
-        <div class="empty-icon">👤</div>
-        <h3>Admin</h3>
-        <div class="development-status" role="status">
-            <span aria-hidden="true" class="development-status-icon">🛠️</span>
-            <span>Fitur dalam pengembangan</span>
-        </div>
-    </div>
-</section>
+            <section
+                aria-busy="false"
+                class="page"
+                data-page-fragment="admin"
+                id="page-admin"></section>
             <section
                 aria-busy="false"
                 class="page"
@@ -262,81 +243,38 @@
             <!-- =====================
                  DEVELOPER
                  ====================== -->
-            <section class="page" id="page-developer">
-    <div class="page-header">
-        <div class="page-header-icon">🛡️</div>
-        <div>
-            <h2>Developer</h2>
-            <p>Pengaturan dan kendali sistem.</p>
-        </div>
-    </div>
-
-    <div class="empty-card">
-        <div class="empty-icon">🛡️</div>
-        <h3>Pengaturan Sistem</h3>
-        <p>Pengaturan dasar aplikasi.</p>
-        <div class="branch-setting">
-            <label for="branchId">ID Cabang</label>
-            <input id="branchId" placeholder="Contoh: BSM001" type="text">
-            <label for="branchName">Nama Cabang</label>
-            <input id="branchName" placeholder="Contoh: Basmalah Patemon" type="text">
-            <button class="save-button" id="saveBranch">Simpan Cabang</button>
-        </div>
-        <button class="reset-button" id="resetSettings">Reset Pengaturan</button>
-    </div>
-</section>
+            <section
+                aria-busy="false"
+                class="page"
+                data-page-fragment="developer"
+                id="page-developer"></section>
             <!-- =====================
                  CEK HARGA
                  SEMENTARA
                  ====================== -->
-            <section class="page" id="page-cek-harga">
-    <div class="page-header">
-        <div class="page-header-icon">💰</div>
-        <div>
-            <h2>Cek Harga</h2>
-            <p>Pengecekan harga produk.</p>
-        </div>
-    </div>
-
-    <div class="empty-card">
-        <div class="empty-icon">💰</div>
-        <h3>Cek Harga</h3>
-        <div class="development-status" role="status">
-            <span aria-hidden="true" class="development-status-icon">🛠️</span>
-            <span>Fitur dalam pengembangan</span>
-        </div>
-    </div>
-</section>
+            <section
+                aria-busy="false"
+                class="page"
+                data-page-fragment="cek-harga"
+                id="page-cek-harga"></section>
             <!-- =====================
                  CEK STOK
                  SEMENTARA
                  ====================== -->
-            <section class="page" id="page-cek-stok">
-    <div class="page-header">
-        <div class="page-header-icon">📦</div>
-        <div>
-            <h2>Cek Stok</h2>
-            <p>Mengarah ke Planogram 1.</p>
-        </div>
-    </div>
-
-    <div class="empty-card">
-        <div class="empty-icon">📦</div>
-        <h3>Cek Stok</h3>
-        <div class="development-status" role="status">
-            <span aria-hidden="true" class="development-status-icon">🛠️</span>
-            <span>Fitur dalam pengembangan</span>
-        </div>
-    </div>
-</section>
+            <section
+                aria-busy="false"
+                class="page"
+                data-page-fragment="cek-stok"
+                id="page-cek-stok"></section>
         </main>
-        <script src="js/app.js?v=29"></script>
+        <script src="js/app.js?v=27"></script>
         <!-- PEMBACA EXCEL -->
         <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-        <script src="js/master/stok-toko.js?v=18"></script>
-        <script src="js/master/stok-gudang.js?v=18"></script>
-        <script src="js/master/master-produk.js?v=16"></script>
+        <script src="js/stok-toko.js?v=17"></script>
+        <script src="js/stok-gudang.js?v=17"></script>
+        <script src="js/master.js?v=15"></script>
         <script src="https://unpkg.com/html5-qrcode"></script>
-        <script src="js/laporan/data-expired.js?v=38"></script>
+        <script src="js/expired.js?v=35"></script>
+        <script src="js/developer.js?v=15"></script>
     </body>
 </html>
