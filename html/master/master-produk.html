@@ -1,1 +1,67 @@
-
+<div class="page-header">
+    <div class="page-header-icon">🗃️</div>
+    <div>
+        <h2>Master Data</h2>
+        <p>Pusat pengelolaan data utama aplikasi.</p>
+    </div>
+</div>
+<div class="master-product">
+    <div class="master-toolbar">
+        <div class="master-info">
+            <h3>🗃️ Master Produk</h3>
+            <p id="masterProductInfo">Belum ada data produk.</p>
+        </div>
+        <div class="master-actions">
+            <label class="upload-button" for="productFile">
+                📂 Upload Excel
+            </label>
+            <input
+                accept=".xlsx,.xls,.csv"
+                hidden=""
+                id="productFile"
+                type="file">
+            <button class="clear-button" id="clearProductData">
+                🗑️ Hapus Data
+            </button>
+        </div>
+    </div>
+    <!-- SEARCH -->
+    <div class="master-search tools-search">
+        <input
+            id="productSearch"
+            placeholder="Search...."
+            type="search">
+    </div>
+    <!-- TABLE -->
+    <div class="product-table-wrapper">
+        <table class="product-table">
+            <thead>
+                <tr>
+                    <th>No.</th>
+                    <th>Kode</th>
+                    <th>Nama</th>
+                    <th>Principle</th>
+                    <th>Nama Principle</th>
+                    <th>Supplier</th>
+                    <th>Nama Supplier</th>
+                    <th>Kategori</th>
+                    <th>Hpp</th>
+                    <th>Hrg1</th>
+                    <th>Hrg2</th>
+                    <th>Hrg3</th>
+                </tr>
+            </thead>
+            <tbody id="productTableBody">
+                <tr>
+                    <td class="product-empty" colspan="12">Belum ada data.</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+    <!-- PAGINATION -->
+    <div class="product-pagination">
+        <button id="prevProductPage">← Sebelumnya</button>
+        <span id="productPageInfo">Halaman 0</span>
+        <button id="nextProductPage">Berikutnya →</button>
+    </div>
+</div>
