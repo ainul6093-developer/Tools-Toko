@@ -6,24 +6,82 @@
     </div>
 </div>
 
+<section
+    aria-label="Ringkasan status data expired"
+    class="expired-status-summary">
+    <article class="expired-summary-card expired-summary-approaching">
+        <span>Mendekati Eksekusi</span>
+        <strong id="expiredCountApproaching">0 produk</strong>
+    </article>
+    <article class="expired-summary-card expired-summary-needed">
+        <span>Perlu Eksekusi</span>
+        <strong id="expiredCountNeeded">0 produk</strong>
+    </article>
+    <article class="expired-summary-card expired-summary-executed">
+        <span>Sudah Eksekusi</span>
+        <small>(menunggu update)</small>
+        <strong id="expiredCountExecuted">0 produk</strong>
+    </article>
+</section>
+
 <div class="expired-data-panel">
     <div id="expiredListView">
         <div class="expired-toolbar">
-            <span class="expired-record-count" id="expiredRecordCount">0 data</span>
+            <div class="expired-toolbar-filters">
+                <select
+                    aria-label="Filter status data expired"
+                    class="expired-status-filter"
+                    id="expiredStatusFilter">
+                    <option value="all">Semua Status</option>
+                    <option value="Aman">Aman</option>
+                    <option value="Mendekati Eksekusi">Mendekati Eksekusi</option>
+                    <option value="Perlu eksekusi">Perlu Eksekusi</option>
+                    <option value="Sudah Eksekusi">Sudah Eksekusi</option>
+                </select>
+                <div class="expired-rack-filter-control expired-rack-autocomplete-control">
+                    <input
+                        aria-label="Filter rak"
+                        autocomplete="off"
+                        class="expired-rack-filter"
+                        data-rack-autocomplete
+                        id="expiredRackFilter"
+                        maxlength="16"
+                        placeholder="T000"
+                        type="search">
+                    <div
+                        class="expired-rack-autocomplete"
+                        hidden
+                        role="listbox"></div>
+                </div>
+                <div class="expired-check-data-control">
+                    <label class="expired-check-data-toggle" for="expiredCheckDataToggle">
+                        <input
+                            aria-label="Aktifkan cek data expired"
+                            id="expiredCheckDataToggle"
+                            type="checkbox">
+                        <span aria-hidden="true" class="expired-check-data-switch"></span>
+                        <span>Cek Data</span>
+                    </label>
+                    <select
+                        aria-label="Filter cek data expired"
+                        class="expired-check-data-filter"
+                        hidden
+                        id="expiredCheckDataFilter">
+                        <option value="all">Semua Data</option>
+                        <option value="registered">Terinput</option>
+                        <option value="not-registered">Tidak Terinput</option>
+                    </select>
+                    <div
+                        aria-live="polite"
+                        class="expired-status-filter-warning"
+                        hidden
+                        id="expiredStatusFilterWarning"
+                        role="alert">
+                        Pilih opsi 'Semua Data' atau 'Terinput' dulu
+                    </div>
+                </div>
+            </div>
             <div class="expired-toolbar-actions">
-                <button
-                    aria-label="Buka form eksekusi"
-                    class="expired-execute-button"
-                    id="openExpiredExecution"
-                    type="button">
-                    <svg
-                        aria-hidden="true"
-                        focusable="false"
-                        viewBox="0 0 24 24">
-                        <path d="M12 5v14M5 12h14"></path>
-                    </svg>
-                    <span>Eksekusi</span>
-                </button>
                 <button class="expired-add-button" id="addExpiredData" type="button">
                     + Tambah Data
                 </button>
@@ -39,12 +97,17 @@
                 type="search">
         </div>
 
+        <div class="expired-showing-count" id="expiredShowingCount">
+            Showing 0 of 0 item
+        </div>
+
         <div class="expired-table-wrapper">
             <table class="expired-table">
                 <thead>
                     <tr>
                         <th>Barcode</th>
                         <th>Nama barang</th>
+                        <th>Stok</th>
                         <th>Rak</th>
                         <th>Tgl Expired</th>
                         <th>Keterangan</th>
@@ -54,12 +117,67 @@
                 </thead>
                 <tbody id="expiredTableBody">
                     <tr>
-                        <td class="expired-empty-cell" colspan="7">
+                        <td class="expired-empty-cell" colspan="8">
                             Memuat data expired...
                         </td>
                     </tr>
                 </tbody>
             </table>
+        </div>
+
+        <section
+            aria-label="Konfirmasi eksekusi produk"
+            aria-hidden="true"
+            aria-modal="true"
+            class="expired-inline-execution"
+            hidden
+            id="expiredInlineExecution"
+            role="dialog">
+            <div class="expired-inline-confirm-card">
+                <div aria-hidden="true" class="expired-inline-confirm-icon">
+                    <svg viewBox="0 0 64 64" focusable="false">
+                        <path d="M27.4 7.8a5.3 5.3 0 0 1 9.2 0l22 39.1a5.3 5.3 0 0 1-4.6 7.9H10a5.3 5.3 0 0 1-4.6-7.9l22-39.1Z" fill="#facc15" stroke="#f59e0b" stroke-width="1.5"/>
+                        <path d="M31.9 18.5v20.2" stroke="#1f2937" stroke-linecap="round" stroke-width="5.5"/>
+                        <circle cx="31.9" cy="46.2" r="3.1" fill="#1f2937"/>
+                    </svg>
+                </div>
+                <h3>Konfirmasi Eksekusi</h3>
+                <p id="expiredInlineExecutionMessage">
+                    Yakin ingin mengeksekusi produk ini?
+                </p>
+                <p class="expired-inline-execution-stock" id="expiredInlineExecutionStock">
+                    Stok: -
+                </p>
+                <div class="expired-inline-execution-actions">
+                    <button
+                        class="expired-inline-cancel-button"
+                        id="cancelExpiredInlineExecution"
+                        type="button">
+                        Batal
+                    </button>
+                    <button
+                        class="expired-inline-confirm-button"
+                        data-action="execute"
+                        id="confirmExpiredInlineExecution"
+                        type="button">
+                        Eksekusi
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <div
+            aria-label="Navigasi halaman data expired"
+            class="expired-pagination">
+            <button
+                id="expiredPagePrev"
+                type="button"
+                aria-label="Halaman sebelumnya">‹</button>
+            <span id="expiredPageInfo">Halaman 1 / 1</span>
+            <button
+                id="expiredPageNext"
+                type="button"
+                aria-label="Halaman berikutnya">›</button>
         </div>
     </div>
 
@@ -101,6 +219,44 @@
                             <option selected="" value="- 1 Bulan">- 1 Bulan</option>
                             <option value="- 2 Bulan">- 2 Bulan</option>
                         </select>
+                    </label>
+                    <label class="expired-field expired-rack-validation-field">
+                        <span>Validasi Rak</span>
+                        <div class="expired-rack-validation-control expired-rack-autocomplete-control">
+                            <input
+                                autocomplete="off"
+                                data-rack-autocomplete
+                                id="expiredRackValidation"
+                                maxlength="16"
+                                placeholder="T000"
+                                type="text">
+                            <button
+                                aria-label="Kosongkan validasi rak"
+                                class="expired-search-clear"
+                                hidden
+                                title="Hapus rak"
+                                type="button">
+                                <svg
+                                    aria-hidden="true"
+                                    viewBox="0 0 24 24">
+                                    <path d="M6 6l12 12M18 6L6 18"></path>
+                                </svg>
+                            </button>
+                            <div
+                                class="expired-rack-autocomplete"
+                                hidden
+                                role="listbox"></div>
+                        </div>
+                    </label>
+                    <label class="expired-field expired-opname-field" id="expiredOpnameField" hidden>
+                        <span>Opname</span>
+                        <span class="expired-opname-switch">
+                            <input
+                                aria-label="Masukkan produk ke menu Opname setelah disimpan"
+                                id="expiredOpnameToggle"
+                                type="checkbox">
+                            <span class="expired-opname-slider" aria-hidden="true"></span>
+                        </span>
                     </label>
                 </div>
                 <div class="expired-field expired-product-field">
@@ -167,6 +323,9 @@
                     <span id="expiredLookupResultRack"></span>
                 </div>
                 <div class="expired-lookup-result-name" id="expiredLookupResultName"></div>
+                <strong class="expired-lookup-result-stock" id="expiredLookupResultStock">
+                    Stok : -
+                </strong>
             </div>
             <div aria-hidden="true" class="expired-picked-product">
                 <label class="expired-field expired-picked-code">
@@ -218,6 +377,7 @@
                         placeholder="Tgl"
                         step="1"
                         type="number">
+                    <small class="expired-inline-error" id="expiredDayError" hidden>Diisi dulu !</small>
                 </label>
                 <label class="expired-field expired-month-field">
                     <select aria-label="Bulan expired" id="expiredMonth">
@@ -235,16 +395,19 @@
                         <option value="11">11 (November)</option>
                         <option value="12">12 (Desember)</option>
                     </select>
+                    <small class="expired-inline-error" id="expiredMonthError" hidden>Diisi dulu !</small>
                 </label>
                 <label class="expired-field expired-year-field">
                     <input
                         aria-label="Tahun expired"
+                        data-global-input-exempt
                         id="expiredYear"
                         inputmode="numeric"
+                        maxlength="4"
                         max="2100"
                         min="2000"
                         placeholder="2026"
-                        type="number">
+                        type="text">
                 </label>
                 <button class="expired-add-draft-button" id="expiredOkBtn" type="button">
                     Oke
@@ -276,7 +439,14 @@
                 </div>
             </div>
         </div>
-        <footer class="expired-modal-footer">
+        <footer class="expired-modal-footer" id="expiredModalFooter">
+            <button
+                class="expired-modal-delete-button"
+                hidden
+                id="deleteExpiredRecord"
+                type="button">
+                Hapus
+            </button>
             <button class="expired-cancel-button" id="cancelExpiredModal" type="button">
                 Batal
             </button>
@@ -366,6 +536,9 @@
                 <div
                     class="expired-lookup-result-name"
                     id="expiredExecutionResultName"></div>
+                <strong
+                    class="expired-lookup-result-stock"
+                    id="expiredExecutionResultStock">Stok : -</strong>
             </div>
             <div class="expired-execution-add-row">
                 <button
@@ -428,53 +601,3 @@
     </section>
 </div>
 
-<!-- KONFIRMASI UPDATE PRODUK YANG SUDAH TERDAFTAR -->
-
-<div
-    aria-hidden="true"
-    class="expired-update-confirm-backdrop"
-    hidden
-    id="expiredUpdateConfirm">
-    <section
-        aria-labelledby="expiredUpdateConfirmTitle"
-        aria-modal="true"
-        class="expired-update-confirm-card"
-        role="dialog">
-        <div aria-hidden="true" class="expired-update-confirm-icon">↻</div>
-        <h3 id="expiredUpdateConfirmTitle">Konfirmasi Update</h3>
-        <p id="expiredUpdateConfirmMessage">
-            Produk sudah terdata, ingin mengupdate?
-        </p>
-        <small
-            class="expired-update-confirm-product"
-            hidden
-            id="expiredUpdateConfirmProductName"></small>
-        <small class="expired-update-confirm-note">
-            Lanjut akan memperbarui tanggal expired utama setelah tombol Simpan ditekan.
-        </small>
-        <div class="expired-update-confirm-actions">
-            <button
-                class="expired-update-confirm-cancel"
-                id="expiredUpdateConfirmCancel"
-                type="button">
-                Tidak
-            </button>
-            <button
-                class="expired-update-confirm-continue"
-                id="expiredUpdateConfirmContinue"
-                type="button">
-                Lanjut
-            </button>
-        </div>
-    </section>
-</div>
-
-<!-- POPUP SUKSES -->
-
-<div aria-hidden="true" class="expired-success-backdrop" hidden="" id="expiredSuccessPopup">
-    <div aria-live="polite" class="expired-success-card" role="status">
-        <div class="expired-success-icon" id="expiredSuccessIcon">✓</div>
-        <h3 id="expiredSuccessTitle">Berhasil</h3>
-        <p id="expiredSuccessMessage">Data expired berhasil disimpan.</p>
-    </div>
-</div>
