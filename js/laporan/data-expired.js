@@ -8,8 +8,6 @@
 
     const EXPIRED_DB = "ToolsTokoExpiredDB";
     const EXPIRED_STORE = "dataExpired";
-    const PRODUCT_DB = "ToolsTokoDB";
-    const PRODUCT_STORE = "masterProduk";
     const STOCK_DB = "ToolsTokoStockDB";
     const STOCK_STORE = "stokToko";
     const MONTHS = [
@@ -17,15 +15,22 @@
         "Juli", "Agustus", "September", "Oktober", "November", "Desember"
     ];
     const MAX_SUGGESTIONS = 8;
+    const MAX_RACK_SUGGESTIONS = 30;
     const LAST_EXPIRY_YEAR_KEY = "toolsToko.expired.lastUsedYear";
+    const DRAFT_HIGHLIGHT_DURATION_MS = 3800;
+    const RECORD_HIGHLIGHT_DURATION_MS = 6800;
 
     const state = {
         db: null,
         records: [],
         products: [],
+        stockRows: [],
         codeIndex: new Map(),
         firstCharIndex: new Map(),
         stockIndex: new Map(),
+        rackOptions: [],
+        selectedRackFilter: "",
+        stockIndexLoaded: false,
         executionProducts: [],
         executionCodeIndex: new Map(),
         executionFirstCharIndex: new Map(),
@@ -36,11 +41,23 @@
         lookupLoading: null,
         selectedProduct: null,
         selectedRack: "",
+        selectedUpdateTarget: null,
+        updateConfirmationPending: false,
         editingRecord: null,
         drafts: [],
+        highlightedDraftIds: new Set(),
+        highlightedDraftStartedAt: new Map(),
+        draftHighlightTimers: new Map(),
+        highlightedRecordIds: new Set(),
+        recordHighlightStartedAt: 0,
+        recordHighlightTimer: null,
         additionalExpiryBarcode: null,
-        updateConfirmationResolver: null,
         activeDetailKey: null,
+        activeExecutionGroupKey: null,
+        statusFilterWarningTimer: null,
+        currentPage: 1,
+        pageSize: 100,
+        filteredGroupCount: 0,
         scanMode: false,
         html5QrCode: null,
         cameraActive: false,
@@ -52,51 +69,17 @@
     const DUPLICATE_EXPIRY_MESSAGE =
         "data ter input sama. Silahkan input tgl, bulan ,atau tahun yg berbeda.";
 
-    function resolveUpdateConfirmation(confirmed) {
-        const modal = el("expiredUpdateConfirm");
-        if (modal) {
-            modal.hidden = true;
-            modal.setAttribute("aria-hidden", "true");
-        }
-
-        const resolver = state.updateConfirmationResolver;
-        state.updateConfirmationResolver = null;
-        if (resolver) resolver(Boolean(confirmed));
-    }
-
     function confirmExistingProductUpdate(productName) {
-        const modal = el("expiredUpdateConfirm");
-        const message = el("expiredUpdateConfirmMessage");
-        const continueButton = el("expiredUpdateConfirmContinue");
-        const cancelButton = el("expiredUpdateConfirmCancel");
-
-        // Tetap minta keputusan dengan dialog bawaan bila markup konfirmasi
-        // tidak tersedia, agar proses tidak berhenti tanpa penjelasan.
-        if (!modal || !message || !continueButton || !cancelButton) {
-            const detail = productName ? `\n\n${productName}` : "";
-            return Promise.resolve(
-                window.confirm(
-                    "Produk sudah terdata, ingin mengupdate?" + detail
-                )
-            );
-        }
-
-        if (state.updateConfirmationResolver) {
-            resolveUpdateConfirmation(false);
-        }
-
-        message.textContent = "Produk sudah terdata, ingin mengupdate?";
-        const productLabel = el("expiredUpdateConfirmProductName");
-        if (productLabel) {
-            productLabel.textContent = productName ? `Nama produk: ${productName}` : "";
-            productLabel.hidden = !productName;
-        }
-
-        return new Promise(resolve => {
-            state.updateConfirmationResolver = resolve;
-            modal.hidden = false;
-            modal.setAttribute("aria-hidden", "false");
-            continueButton.focus();
+        return window.showAppConfirm("", {
+            title: "Konfirmasi Update",
+            messageParts: [
+                { text: "Produk sudah terdata", strong: true },
+                { text: " ingin mengupdate " },
+                { text: String(productName || "produk ini") },
+                { text: "?" }
+            ],
+            confirmText: "Ya, Update",
+            cancelText: "Tidak"
         });
     }
 
@@ -141,7 +124,7 @@
         }
     }
 
-    function setupSearchClearButton(inputId) {
+    function setupSearchClearButton(inputId, onClear = null) {
         const input = el(inputId);
         const clearButton = input?.parentElement?.querySelector(
             ".expired-search-clear"
@@ -154,6 +137,7 @@
         clearButton.addEventListener("click", () => {
             input.value = "";
             input.dispatchEvent(new Event("input", { bubbles: true }));
+            if (typeof onClear === "function") onClear();
             input.focus();
         });
         updateSearchClearButton(input);
@@ -189,6 +173,35 @@
 
     function normalizeText(value) {
         return String(value ?? "").toLocaleLowerCase("id-ID").trim();
+    }
+
+    function normalizeRack(value) {
+        return String(value ?? "")
+            .trim()
+            .replace(/\s+/g, "")
+            .toLocaleUpperCase("id-ID");
+    }
+
+    function getRackValidationMessage(productRack) {
+        const expectedRack = normalizeRack(el("expiredRackValidation")?.value);
+        if (!expectedRack) return "";
+
+        const actualRack = normalizeRack(productRack);
+        if (!actualRack || actualRack === "-") {
+            return "Belum terdaftar Rak";
+        }
+
+        return actualRack === expectedRack ? "" : "Rak tidak sesuai";
+    }
+
+    function validateSelectedProductRack(productRack = state.selectedRack) {
+        if (!state.selectedProduct || state.editingRecord) return true;
+
+        const message = getRackValidationMessage(productRack);
+        if (!message) return true;
+
+        showSuccess(message, true);
+        return false;
     }
 
     function getLastUsedYear() {
@@ -238,15 +251,6 @@
         });
     }
 
-    function openProductDatabase() {
-        return openDatabase(PRODUCT_DB, 1, db => {
-            if (!db.objectStoreNames.contains(PRODUCT_STORE)) {
-                const store = db.createObjectStore(PRODUCT_STORE, { keyPath: "kode" });
-                store.createIndex("nama", "nama", { unique: false });
-            }
-        });
-    }
-
     function openStockDatabase() {
         return openDatabase(STOCK_DB, 1, db => {
             if (!db.objectStoreNames.contains("stokToko")) {
@@ -287,96 +291,131 @@
         });
     }
 
+    function buildStockIndex(stockRows) {
+        const stockIndex = new Map();
+        state.stockRows = stockRows
+            .map((row, index) => ({
+                id: row.id ?? index,
+                kode: normalizeCode(
+                    row.KODE ?? row.kode ?? row.BARCODE ?? row.barcode
+                ),
+                nama: String(
+                    row.NAMA ?? row.nama ?? row.NAME ?? row.name ?? ""
+                ).trim(),
+                rak: String(row.RAK ?? row.rak ?? "").trim(),
+                stok: row.STOK ?? row.stok ?? ""
+            }))
+            .filter(row => row.kode || row.nama);
+
+        for (const row of state.stockRows) {
+            const code = row.kode;
+            if (!code) continue;
+
+            const existing = stockIndex.get(code);
+            if (existing) {
+                if (!existing.nama && row.nama) existing.nama = row.nama;
+                if (!existing.rak && row.rak) existing.rak = row.rak;
+                if (
+                    (existing.stok === "" || existing.stok === undefined) &&
+                    row.stok !== undefined
+                ) {
+                    existing.stok = row.stok;
+                }
+                continue;
+            }
+
+            stockIndex.set(code, row);
+        }
+
+        state.stockIndex = stockIndex;
+        state.products = Array.from(stockIndex.values());
+        state.rackOptions = [...new Set(
+            state.stockRows
+                .map(product => normalizeRack(product.rak))
+                .filter(rack => rack && rack !== "-")
+        )].sort((first, second) => first.localeCompare(
+            second,
+            "id-ID",
+            { numeric: true, sensitivity: "base" }
+        ));
+        state.stockIndexLoaded = true;
+    }
+
+    async function loadStockIndex() {
+        if (state.stockIndexLoaded) return;
+
+        const stockDb = await openStockDatabase();
+        try {
+            const stockRows = await readAll(stockDb, STOCK_STORE);
+            buildStockIndex(stockRows);
+        } finally {
+            stockDb.close();
+        }
+    }
+
     async function loadLookupIndexes(force = false) {
-        if (state.lookupLoaded && !force) return;
+        if (force) {
+            state.lookupLoaded = false;
+            state.stockIndexLoaded = false;
+        }
+        if (state.lookupLoaded) return;
         if (state.lookupLoading) return state.lookupLoading;
 
         state.lookupLoading = (async () => {
-            setLookupMessage("Menyiapkan indeks pencarian produk dan rak toko...");
-            const [productDb, stockDb] = await Promise.all([
-                openProductDatabase(), openStockDatabase()
-            ]);
+            setLookupMessage("Menyiapkan indeks pencarian dari Stok Toko...");
+            if (!state.stockIndexLoaded) await loadStockIndex();
 
-            let products = [];
-            let stockRows = [];
-            try {
-                [products, stockRows] = await Promise.all([
-                    readAll(productDb, PRODUCT_STORE),
-                    readAll(stockDb, STOCK_STORE)
-                ]);
-            } finally {
-                productDb.close();
-                stockDb.close();
-            }
-
-            state.products = products.filter(p => normalizeCode(p.kode));
             state.codeIndex = new Map();
             state.firstCharIndex = new Map();
-            state.stockIndex = new Map();
 
-            // Peta barcode langsung untuk pencarian hasil scan.
+            // Seluruh barcode dan nama produk Data Expired berasal dari Stok Toko.
             for (const product of state.products) {
                 const code = normalizeCode(product.kode);
-                if (code && !state.codeIndex.has(code)) {
+                if (code && !state.codeIndex.has(normalizeText(code))) {
                     state.codeIndex.set(normalizeText(code), product);
                 }
-            }
 
-            // Indeks kandidat berdasarkan karakter awal barcode atau kata nama.
-            // Pencarian tiap ketikan hanya memeriksa bucket terkait, bukan semua produk.
-            for (const product of state.products) {
-                const code = normalizeCode(product.kode);
                 const name = normalizeText(product.nama);
                 const keys = new Set();
-                if (code) keys.add(code[0]);
+                if (code) keys.add(code[0].toLocaleLowerCase("id-ID"));
                 name
                     .split(/[^\p{L}\p{N}]+/u)
                     .filter(Boolean)
                     .forEach(token => keys.add(token[0]));
+
                 keys.forEach(key => {
-                    if (!state.firstCharIndex.has(key)) state.firstCharIndex.set(key, []);
+                    if (!state.firstCharIndex.has(key)) {
+                        state.firstCharIndex.set(key, []);
+                    }
                     state.firstCharIndex.get(key).push(product);
                 });
-            }
-
-            // Rak hanya dibaca dari dataset Stok Toko.
-            for (const row of stockRows) {
-                const code = normalizeCode(
-                    row.KODE ?? row.kode ?? row.BARCODE ?? row.barcode
-                );
-                if (!code) continue;
-                const rack = String(row.RAK ?? row.rak ?? "").trim();
-                if (rack && !state.stockIndex.has(code)) {
-                    state.stockIndex.set(code, {
-                        rak: rack,
-                        stok: row.STOK ?? row.stok ?? ""
-                    });
-                }
             }
 
             state.lookupLoaded = true;
             if (!state.products.length) {
                 setLookupMessage(
-                    "Master Produk belum tersedia. Unggah data Master Produk " +
-                    "terlebih dahulu.",
+                    "Data Stok Toko belum tersedia. Unggah data Stok Toko terlebih dahulu.",
                     true
-                );
-            } else if (!stockRows.length) {
-                setLookupMessage(
-                    "Indeks Master Produk siap. Stok Toko belum tersedia; " +
-                    "kolom rak akan ditandai jika tidak ditemukan."
                 );
             } else {
                 setLookupMessage(
-                    `${state.products.length.toLocaleString("id-ID")} produk dan ` +
-                    `${stockRows.length.toLocaleString("id-ID")} data Stok Toko ` +
+                    `${state.products.length.toLocaleString("id-ID")} barang Stok Toko ` +
                     "siap dicari."
                 );
             }
+
+            document.querySelectorAll("[data-rack-autocomplete]").forEach(input => {
+                if (document.activeElement === input) {
+                    renderRackAutocomplete(input);
+                }
+            });
+
+            const productSearch = el("expiredProductSearch");
+            if (productSearch?.value.trim()) renderAutocomplete();
         })().catch(error => {
             state.lookupLoaded = false;
             setLookupMessage(
-                "Data referensi belum dapat dibaca: " +
+                "Data Stok Toko belum dapat dibaca: " +
                 (error.message || "kesalahan database."),
                 true
             );
@@ -391,6 +430,13 @@
     window.invalidateExpiredLookups = function () {
         state.lookupLoaded = false;
         state.lookupLoading = null;
+        state.stockIndexLoaded = false;
+        state.stockIndex.clear();
+        state.products = [];
+        state.stockRows = [];
+        state.codeIndex.clear();
+        state.firstCharIndex.clear();
+        state.rackOptions = [];
     };
 
     function setLookupMessage(message, isError = false) {
@@ -398,6 +444,157 @@
         if (!node) return;
         node.textContent = message;
         node.classList.toggle("is-error", !!isError);
+    }
+
+    function openRackAutocomplete(input) {
+        const list = input.closest(
+            ".expired-rack-autocomplete-control"
+        )?.querySelector(".expired-rack-autocomplete");
+        if (!list) return;
+
+        list.hidden = false;
+        input.setAttribute("aria-expanded", "true");
+    }
+
+    function closeRackAutocomplete(input) {
+        const list = input.closest(
+            ".expired-rack-autocomplete-control"
+        )?.querySelector(".expired-rack-autocomplete");
+        if (!list) return;
+
+        list.hidden = true;
+        input.setAttribute("aria-expanded", "false");
+    }
+
+    function renderRackAutocomplete(input) {
+        if (!input) return;
+
+        const wrap = input.closest(".expired-rack-autocomplete-control");
+        const list = wrap?.querySelector(".expired-rack-autocomplete");
+        if (!list) return;
+
+        const query = normalizeRack(input.value);
+        const matches = state.rackOptions
+            .filter(rack => !query || normalizeRack(rack).includes(query))
+            .slice(0, MAX_RACK_SUGGESTIONS);
+
+        list.replaceChildren();
+
+        if (!state.stockIndexLoaded) {
+            closeRackAutocomplete(input);
+            return;
+        }
+
+        if (!matches.length) {
+            const empty = document.createElement("div");
+            empty.className = "expired-rack-autocomplete-empty";
+            empty.textContent = state.products.length
+                ? "Rak tidak ditemukan."
+                : "Data Stok Toko belum tersedia.";
+            list.appendChild(empty);
+            openRackAutocomplete(input);
+            return;
+        }
+
+        matches.forEach(rack => {
+            const option = document.createElement("button");
+            option.type = "button";
+            option.className = "expired-rack-autocomplete-option";
+            option.textContent = rack;
+            option.dataset.rack = rack;
+            option.setAttribute("role", "option");
+            list.appendChild(option);
+        });
+
+        openRackAutocomplete(input);
+    }
+
+    function setupRackAutocomplete() {
+        const rackInputs = document.querySelectorAll("[data-rack-autocomplete]");
+
+        rackInputs.forEach(input => {
+            if (input.dataset.rackAutocompleteReady === "true") return;
+            input.dataset.rackAutocompleteReady = "true";
+            input.setAttribute("aria-haspopup", "listbox");
+            input.setAttribute("aria-expanded", "false");
+
+            const list = input.closest(
+                ".expired-rack-autocomplete-control"
+            )?.querySelector(".expired-rack-autocomplete");
+
+            if (list) {
+                list.setAttribute("role", "listbox");
+                list.addEventListener("pointerdown", event => {
+                    if (event.target.closest(".expired-rack-autocomplete-option")) {
+                        event.preventDefault();
+                    }
+                });
+
+                list.addEventListener("click", event => {
+                    const option = event.target.closest(
+                        ".expired-rack-autocomplete-option"
+                    );
+                    if (!option || !list.contains(option)) return;
+
+                    const rack = option.dataset.rack || option.textContent.trim();
+                    if (!rack) return;
+
+                    input.value = rack;
+                    if (input.id === "expiredRackFilter") {
+                        input.dataset.rackSelectionCommitted = "true";
+                    }
+                    input.dispatchEvent(new Event("input", { bubbles: true }));
+                    input.dispatchEvent(new Event("change", { bubbles: true }));
+                    closeRackAutocomplete(input);
+                });
+            }
+
+            const showSuggestions = () => {
+                if (state.stockIndexLoaded) {
+                    renderRackAutocomplete(input);
+                    return;
+                }
+
+                loadStockIndex()
+                    .then(() => renderRackAutocomplete(input))
+                    .catch(error => {
+                        console.warn("Daftar rak belum dapat dibaca:", error);
+                    });
+            };
+
+            input.addEventListener("input", () => {
+                input.value = input.value.toLocaleUpperCase("id-ID");
+                showSuggestions();
+            });
+
+            input.addEventListener("focus", showSuggestions);
+
+            input.addEventListener("keydown", event => {
+                if (event.key === "Escape") {
+                    closeRackAutocomplete(input);
+                    return;
+                }
+
+                if (event.key !== "Enter" || !list || list.hidden) return;
+
+                const firstOption = list.querySelector(
+                    ".expired-rack-autocomplete-option"
+                );
+                if (!firstOption) return;
+
+                event.preventDefault();
+                firstOption.click();
+            });
+        });
+
+        document.addEventListener("click", event => {
+            rackInputs.forEach(input => {
+                const wrap = input.closest(".expired-rack-autocomplete-control");
+                if (wrap && !wrap.contains(event.target)) {
+                    closeRackAutocomplete(input);
+                }
+            });
+        });
     }
 
     function findProducts(query) {
@@ -443,8 +640,8 @@
             const empty = document.createElement("div");
             empty.className = "expired-autocomplete-empty";
             empty.textContent = state.products.length
-                ? "Barang tidak ditemukan."
-                : "Data Master Produk belum dimuat.";
+                ? "Barang tidak ditemukan di Stok Toko."
+                : "Data Stok Toko belum dimuat.";
             list.appendChild(empty);
             list.hidden = false;
             return;
@@ -466,8 +663,10 @@
         list.hidden = false;
     }
 
-    function selectProduct(product, fallbackRack = "") {
+    function selectProduct(product, fallbackRack = "", options = {}) {
         state.selectedProduct = product;
+        state.selectedUpdateTarget = null;
+        state.updateConfirmationPending = false;
         const code = normalizeCode(product.kode);
         if (state.additionalExpiryBarcode && state.additionalExpiryBarcode !== code) {
             state.additionalExpiryBarcode = null;
@@ -487,6 +686,8 @@
             el("expiredLookupResultRack").textContent = rack;
             el("expiredLookupResultName").textContent =
                 name || "Nama barang tidak tersedia";
+            el("expiredLookupResultStock").textContent =
+                `Stok : ${formatStockValue(stock?.stok)}`;
             resultCard.hidden = false;
         }
 
@@ -496,21 +697,72 @@
         el("expiredAutocomplete").hidden = true;
 
         if (rack) {
-        setLookupMessage(`Barang dipilih. Rak ${rack} digunakan pada form.`);
-        } 
-        
-        else {
-        setLookupMessage("");
+            setLookupMessage(`Barang dipilih. Rak ${rack} digunakan pada form.`);
+        } else {
+            setLookupMessage("");
         }
 
         state.scanMode = false;
         el("scanExpiredBarcode").classList.remove("is-scanning");
         renderScanButton("Scan");
+
+        const validateRack = () => {
+            if (normalizeCode(state.selectedProduct?.kode) !== code) return;
+            validateSelectedProductRack(rack);
+        };
+
+        if (
+            !options.skipUpdateConfirmation &&
+            state.additionalExpiryBarcode !== code &&
+            !state.editingRecord
+        ) {
+            window.requestAnimationFrame(() => {
+                if (normalizeCode(state.selectedProduct?.kode) === code) {
+                    confirmSelectedProductUpdate(product).then(validateRack);
+                }
+            });
+        } else {
+            validateRack();
+        }
+    }
+
+    async function confirmSelectedProductUpdate(product) {
+        const barcode = normalizeCode(product.kode);
+        const existingRecords = state.records
+            .filter(record => normalizeCode(record.barcode) === barcode)
+            .sort(compareExpiryRecords);
+        const updateTarget = existingRecords[0] || null;
+
+        if (!updateTarget) return;
+
+        state.updateConfirmationPending = true;
+        const confirmed = await confirmExistingProductUpdate(
+            String(updateTarget.nama || product.nama || barcode)
+        );
+
+        if (normalizeCode(state.selectedProduct?.kode) !== barcode) return;
+        state.updateConfirmationPending = false;
+
+        if (!confirmed) {
+            clearSelectedProduct();
+            setLookupMessage(
+                "Update dibatalkan. Silakan pilih produk kembali jika diperlukan.",
+                true
+            );
+            return;
+        }
+
+        state.selectedUpdateTarget = updateTarget;
+        setLookupMessage(
+            "Produk sudah terdata. Masukkan tanggal expired baru untuk diperbarui."
+        );
     }
 
     function clearSelectedProduct() {
         state.selectedProduct = null;
         state.selectedRack = "";
+        state.selectedUpdateTarget = null;
+        state.updateConfirmationPending = false;
         state.additionalExpiryBarcode = null;
         el("expiredSelectedBarcode").value = "";
         el("expiredSelectedName").value = "";
@@ -522,6 +774,9 @@
         el("expiredProductSearch").placeholder = "Search....";
         el("expiredMonth").value = "";
         el("expiredDay").value = "";
+        el("expiredYear").value = String(getLastUsedYear());
+        setDateEntryMode(false);
+        clearDateFieldErrors();
         el("expiredAutocomplete").hidden = true;
     }
 
@@ -567,6 +822,7 @@
 
     function prepareAdditionalExpiry(draft) {
         state.editingRecord = null;
+        state.additionalExpiryBarcode = normalizeCode(draft.barcode);
         el("expiredModal").classList.remove("is-editing");
 
         selectProduct(
@@ -574,9 +830,9 @@
                 kode: draft.barcode,
                 nama: draft.nama
             },
-            draft.rak || ""
+            draft.rak || "",
+            { skipUpdateConfirmation: true }
         );
-        state.additionalExpiryBarcode = normalizeCode(draft.barcode);
 
         el("expiredMonth").value = "";
         el("expiredYear").value = String(getLastUsedYear());
@@ -723,31 +979,29 @@
         }
 
         const exactExpiryDate = getExactExpiryDate(record);
-
         if (exactExpiryDate) {
             const today = new Date(
                 now.getFullYear(),
                 now.getMonth(),
                 now.getDate()
             );
-
-            // Tanggal lengkap memakai batas eksekusi berdasarkan hari kalender.
-            if (today >= exactExpiryDate) {
-                return {
-                    label: "Harus Eksekusi /\nUpdate Sekarang",
-                    className: "expired-status-urgent"
-                };
-            }
-
             const executionDate = subtractCalendarMonths(
                 exactExpiryDate,
                 getExecutionLeadMonths(record)
             );
+            const approachingDate = subtractCalendarMonths(executionDate, 1);
 
             if (today >= executionDate) {
                 return {
-                    label: "Perlu Eksekusi / Update",
-                    className: "expired-status-warning"
+                    label: "Perlu eksekusi",
+                    className: "expired-status-needed"
+                };
+            }
+
+            if (today >= approachingDate) {
+                return {
+                    label: "Mendekati Eksekusi",
+                    className: "expired-status-approaching"
                 };
             }
 
@@ -757,29 +1011,21 @@
             };
         }
 
-        // Data tanpa tanggal lengkap tetap memakai perhitungan bulan/tahun lama.
+        // Untuk data lama yang hanya memiliki bulan dan tahun, bulan berjalan
+        // sudah masuk rentang eksekusi; bulan yang telah lewat juga perlu dieksekusi.
         const monthsUntilExpiry = getMonthsUntilExpiry(record, now);
-
-        if (monthsUntilExpiry === null) {
+        const executionLeadMonths = getExecutionLeadMonths(record);
+        if (monthsUntilExpiry === null || monthsUntilExpiry <= executionLeadMonths) {
             return {
-                label: "Perlu Eksekusi / Update",
-                className: "expired-status-warning"
+                label: "Perlu eksekusi",
+                className: "expired-status-needed"
             };
         }
 
-        // Jika bulan expired sudah tiba atau terlewati, harus segera diperbarui.
-        if (monthsUntilExpiry <= 0) {
+        if (monthsUntilExpiry <= executionLeadMonths + 1) {
             return {
-                label: "Harus Eksekusi /\nUpdate Sekarang",
-                className: "expired-status-urgent"
-            };
-        }
-
-        // Setiap produk mengikuti batas eksekusi yang dipilih pada form input.
-        if (monthsUntilExpiry <= getExecutionLeadMonths(record)) {
-            return {
-                label: "Perlu Eksekusi / Update",
-                className: "expired-status-warning"
+                label: "Mendekati Eksekusi",
+                className: "expired-status-approaching"
             };
         }
 
@@ -787,6 +1033,22 @@
             label: "Aman",
             className: "expired-status-safe"
         };
+    }
+
+    function isExpiryDatePassed(record, now = new Date()) {
+        const today = new Date(
+            now.getFullYear(),
+            now.getMonth(),
+            now.getDate()
+        );
+        const exactExpiryDate = getExactExpiryDate(record);
+
+        if (exactExpiryDate) {
+            return exactExpiryDate < today;
+        }
+
+        const monthsUntilExpiry = getMonthsUntilExpiry(record, now);
+        return monthsUntilExpiry !== null && monthsUntilExpiry < 0;
     }
 
     function getRecordKey(record) {
@@ -898,16 +1160,18 @@
 
                     // Data lama tanpa timestamp tetap mengikuti urutan input IndexedDB.
                     return Math.max(latest, Number(record.id || 0));
-                }, 0)
+                }, 0),
+                latestRecordId: group.records.reduce(
+                    (latest, record) => Math.max(latest, Number(record.id || 0)),
+                    0
+                )
             }))
             .sort((first, second) => {
                 if (first.latestActivity !== second.latestActivity) {
                     return second.latestActivity - first.latestActivity;
                 }
 
-                // Jika waktunya sama, data dengan ID terbaru ditampilkan lebih dulu.
-                return Number(second.records[0]?.id || 0) -
-                    Number(first.records[0]?.id || 0);
+                return second.latestRecordId - first.latestRecordId;
             });
     }
 
@@ -928,7 +1192,16 @@
             badge.textContent = "Menunggu Update";
             cell.appendChild(badge);
         } else {
-            cell.textContent = getKeterangan(record, currentDate);
+            const monthsUntilExpiry = getMonthsUntilExpiry(record, currentDate);
+            if (monthsUntilExpiry !== null && monthsUntilExpiry <= -5) {
+                const badge = document.createElement("span");
+                badge.className =
+                    "expired-status-badge expired-keterangan-overdue";
+                badge.textContent = getKeterangan(record, currentDate);
+                cell.appendChild(badge);
+            } else {
+                cell.textContent = getKeterangan(record, currentDate);
+            }
         }
 
         return cell;
@@ -982,20 +1255,25 @@
 
         const productCard = document.createElement("section");
         productCard.className = "expired-detail-product-card";
-        [
-            ["Nama Barang", record.nama || "-"],
-            ["Barcode", record.barcode || "-"],
-            ["Rak", record.rak || "-"]
-        ].forEach(([label, value]) => {
-            const item = document.createElement("div");
-            item.className = "expired-detail-product-item";
-            const caption = document.createElement("span");
-            caption.textContent = label;
-            const content = document.createElement("strong");
-            content.textContent = value;
-            item.append(caption, content);
-            productCard.appendChild(item);
-        });
+        const stockData = getStockData(record);
+
+        const productTop = document.createElement("div");
+        productTop.className = "expired-lookup-result-top";
+        const barcode = document.createElement("strong");
+        barcode.textContent = record.barcode || "-";
+        const rack = document.createElement("span");
+        rack.textContent = getRackValue(record) || "-";
+        productTop.append(barcode, rack);
+
+        const productName = document.createElement("div");
+        productName.className = "expired-lookup-result-name";
+        productName.textContent = record.nama || "-";
+
+        const productStock = document.createElement("strong");
+        productStock.className = "expired-lookup-result-stock";
+        productStock.textContent = `Stok : ${formatStockValue(stockData?.stok)}`;
+
+        productCard.append(productTop, productName, productStock);
         modalBody.appendChild(productCard);
 
         const section = document.createElement("section");
@@ -1022,10 +1300,27 @@
         const tbody = document.createElement("tbody");
         group.records.forEach(item => {
             const row = document.createElement("tr");
+            if (state.highlightedRecordIds.has(item.id)) {
+                row.classList.add("expired-row-new");
+                setHighlightAnimationOffset(
+                    row,
+                    state.recordHighlightStartedAt,
+                    RECORD_HIGHLIGHT_DURATION_MS
+                );
+            }
+            const isPastExpiry =
+                getStatus(item, currentDate).label === "Perlu eksekusi" &&
+                isExpiryDatePassed(item, currentDate);
+            if (isPastExpiry) {
+                row.classList.add("expired-row-past");
+                row.setAttribute("aria-label", "Tanggal expired sudah lewat");
+            }
 
             const dateCell = document.createElement("td");
             dateCell.className = "expired-detail-date-cell";
-            dateCell.textContent = formatExpiryDate(item);
+            const dateText = document.createElement("span");
+            dateText.textContent = formatExpiryDate(item);
+            dateCell.appendChild(dateText);
             row.appendChild(dateCell);
 
             row.appendChild(createKeteranganCell(item, currentDate));
@@ -1037,19 +1332,7 @@
             row.appendChild(statusCell);
 
             const actionCell = document.createElement("td");
-            const editButton = document.createElement("button");
-            editButton.type = "button";
-            editButton.className = "expired-edit-button";
-            editButton.textContent = item.executionPending === true
-                ? "Update"
-                : "Edit";
-
-            if (item.executionPending === true) {
-                editButton.classList.add("expired-edit-button-execution");
-            }
-
-            editButton.addEventListener("click", () => openEditModal(item));
-            actionCell.appendChild(editButton);
+            actionCell.appendChild(createMainActionButton(group, item, currentDate));
             row.appendChild(actionCell);
 
             tbody.appendChild(row);
@@ -1063,6 +1346,304 @@
         view.appendChild(modal);
     }
 
+    function updateStatusSummary(groups, currentDate) {
+        const counts = {
+            "Perlu eksekusi": 0,
+            "Mendekati Eksekusi": 0,
+            "Sudah Eksekusi": 0
+        };
+
+        groups.forEach(group => {
+            const status = getStatus(group.records[0], currentDate).label;
+            if (Object.prototype.hasOwnProperty.call(counts, status)) {
+                counts[status] += 1;
+            }
+        });
+
+        const summaryTargets = [
+            ["expiredCountNeeded", counts["Perlu eksekusi"]],
+            ["expiredCountApproaching", counts["Mendekati Eksekusi"]],
+            ["expiredCountExecuted", counts["Sudah Eksekusi"]]
+        ];
+
+        summaryTargets.forEach(([id, count]) => {
+            const target = el(id);
+            if (target) {
+                target.textContent = `${count.toLocaleString("id-ID")} produk`;
+            }
+        });
+    }
+
+    function matchesExpiredSearch(group, query, currentDate) {
+        if (!query) return true;
+
+        return group.records.some(record => {
+            const status = getStatus(record, currentDate).label;
+            const stockData = getStockData(record);
+            return [
+                record.barcode,
+                record.nama,
+                getRackValue(record),
+                formatStockValue(stockData?.stok),
+                formatExpiryDate(record),
+                getKeterangan(record, currentDate),
+                record.eksekusi || "- 1 Bulan",
+                status
+            ].some(value => normalizeText(value).includes(query));
+        });
+    }
+
+    function formatStockValue(value) {
+        if (value === null || value === undefined || value === "") return "-";
+        const numericValue = Number(String(value).replace(/,/g, ""));
+        return Number.isFinite(numericValue)
+            ? numericValue.toLocaleString("id-ID")
+            : String(value);
+    }
+
+    function getStockData(record) {
+        return state.stockIndex.get(normalizeCode(record?.barcode)) || null;
+    }
+
+    function getRackValue(record) {
+        const stockData = getStockData(record);
+        return String(stockData?.rak || record?.rak || "").trim();
+    }
+
+    function renderInlineExecutionPanel(group) {
+        const panel = el("expiredInlineExecution");
+        if (!panel) return;
+
+        const isActive = Boolean(
+            group && group.key === state.activeExecutionGroupKey
+        );
+        const executeButton = el("confirmExpiredInlineExecution");
+        const message = el("expiredInlineExecutionMessage");
+        const stockMessage = el("expiredInlineExecutionStock");
+
+        panel.hidden = !isActive;
+        panel.setAttribute("aria-hidden", String(!isActive));
+        panel.dataset.groupKey = isActive ? group.key : "";
+
+        if (!isActive) {
+            if (executeButton) {
+                executeButton.disabled = false;
+                executeButton.textContent = "Eksekusi";
+            }
+            return;
+        }
+
+        const record = group.records[0];
+        if (message) {
+            message.textContent =
+                `Yakin ingin mengeksekusi ${record.nama || record.barcode || "produk ini"}?`;
+        }
+        if (stockMessage) {
+            const stockData = getStockData(record);
+            stockMessage.textContent =
+                `Stok: ${formatStockValue(stockData?.stok)}`;
+        }
+    }
+
+    function openInlineExecution(group) {
+        state.activeDetailKey = null;
+        state.activeExecutionGroupKey = group.key;
+        renderRecords();
+        el("confirmExpiredInlineExecution")?.focus();
+    }
+
+    function closeInlineExecution() {
+        state.activeExecutionGroupKey = null;
+        renderRecords();
+    }
+
+    async function executeInlineProduct(group) {
+        const panel = el("expiredInlineExecution");
+        const button = el("confirmExpiredInlineExecution");
+        if (!panel || panel.hidden || !button || button.disabled) return;
+
+        button.disabled = true;
+        button.textContent = "Memproses...";
+
+        try {
+            if (!state.db) state.db = await openExpiredDatabase();
+            const markedAt = new Date().toISOString();
+            const recordsToUpdate = group.records.filter(record =>
+                record.id !== undefined && record.id !== null
+            );
+
+            if (!recordsToUpdate.length) {
+                throw new Error("Data produk tidak memiliki ID penyimpanan.");
+            }
+
+            let updatedCount = 0;
+            await new Promise((resolve, reject) => {
+                const tx = state.db.transaction(EXPIRED_STORE, "readwrite");
+                const store = tx.objectStore(EXPIRED_STORE);
+
+                recordsToUpdate.forEach(record => {
+                    const request = store.get(record.id);
+                    request.onsuccess = () => {
+                        if (!request.result) return;
+                        store.put({
+                            ...request.result,
+                            executionPending: true,
+                            executionMarkedAt: markedAt
+                        });
+                        updatedCount += 1;
+                    };
+                    request.onerror = () => tx.abort();
+                });
+
+                tx.oncomplete = resolve;
+                tx.onerror = () => reject(
+                    tx.error || new Error("Status eksekusi gagal disimpan.")
+                );
+                tx.onabort = () => reject(
+                    tx.error || new Error("Proses eksekusi dibatalkan.")
+                );
+            });
+
+            if (!updatedCount) {
+                throw new Error("Data produk sudah tidak ditemukan. Muat ulang daftar.");
+            }
+
+            state.activeExecutionGroupKey = null;
+            renderInlineExecutionPanel(null);
+            await loadRecords();
+            showSuccess(
+                `Berhasil! ${group.records[0].nama || group.records[0].barcode} sudah dieksekusi.`
+            );
+        } catch (error) {
+            showSuccess(
+                "Eksekusi gagal disimpan: " +
+                (error.message || "kesalahan database."),
+                true
+            );
+            button.disabled = false;
+            button.textContent = "Eksekusi";
+        }
+    }
+
+    function createMainActionButton(group, record, currentDate) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "expired-edit-button";
+
+        if (getStatus(record, currentDate).label === "Perlu eksekusi") {
+            button.classList.add(
+                "expired-edit-button-execution",
+                "expired-row-execute-button"
+            );
+            button.textContent = "Eksekusi";
+            button.setAttribute(
+                "aria-label",
+                `Eksekusi ${record.nama || record.barcode}`
+            );
+            button.addEventListener("click", () => openInlineExecution(group));
+        } else {
+            const actionLabel = record.executionPending === true ? "Update" : "Edit";
+            if (record.executionPending === true) {
+                button.classList.add("expired-edit-button-execution");
+            }
+            button.textContent = actionLabel;
+            button.setAttribute(
+                "aria-label",
+                `${actionLabel} tanggal expired ${record.nama || record.barcode}`
+            );
+            button.addEventListener("click", () => openEditModal(record));
+        }
+
+        return button;
+    }
+
+    function createBarcodeCell(row, barcode, isRegistered, showIndicator) {
+        const cell = document.createElement("td");
+        const content = document.createElement("div");
+        content.className = "expired-barcode-content";
+
+        const code = document.createElement("span");
+        code.className = "expired-barcode-value";
+        code.textContent = String(barcode || "-");
+        content.appendChild(code);
+
+        if (showIndicator) {
+            const indicator = document.createElement("span");
+            indicator.className = isRegistered
+                ? "expired-registration-indicator is-registered"
+                : "expired-registration-indicator is-not-registered";
+            indicator.textContent = isRegistered ? "✓" : "×";
+            indicator.setAttribute(
+                "aria-label",
+                isRegistered ? "Produk sudah terdata expired" : "Produk belum terdata expired"
+            );
+            indicator.title = isRegistered
+                ? "Produk sudah terdata expired"
+                : "Produk belum terdata expired";
+            content.appendChild(indicator);
+        }
+
+        cell.appendChild(content);
+        row.appendChild(cell);
+    }
+
+    function appendExpiredRecordCells(row, group, currentDate) {
+        if (!group) {
+            for (let index = 0; index < 4; index += 1) {
+                addCell(row, "-");
+            }
+            return;
+        }
+
+        const mainRecord = group.records[0];
+        const dateCell = document.createElement("td");
+        const dateText = document.createElement("span");
+        dateText.textContent = formatExpiryDate(mainRecord);
+        dateCell.appendChild(dateText);
+
+        if (group.records.length > 1) {
+            const moreButton = document.createElement("button");
+            moreButton.type = "button";
+            moreButton.className = "expired-more-link";
+            moreButton.textContent = " ... selengkapnya";
+            moreButton.addEventListener("click", () => {
+                state.activeDetailKey = group.key;
+                state.activeExecutionGroupKey = null;
+                renderRecords();
+            });
+            dateCell.appendChild(moreButton);
+        }
+        row.appendChild(dateCell);
+        row.appendChild(createKeteranganCell(mainRecord, currentDate));
+
+        const statusCell = document.createElement("td");
+        statusCell.className = "expired-status-cell";
+        statusCell.appendChild(createStatusBadge(mainRecord, currentDate));
+        bindStatusDeleteGesture(statusCell, mainRecord, group.records);
+        row.appendChild(statusCell);
+
+        const actionCell = document.createElement("td");
+        actionCell.appendChild(
+            createMainActionButton(group, mainRecord, currentDate)
+        );
+        row.appendChild(actionCell);
+    }
+
+    function matchesStockItemSearch(stockItem, group, query, currentDate) {
+        if (!query) return true;
+
+        const stockMatches = [
+            stockItem.kode,
+            stockItem.nama,
+            stockItem.rak,
+            formatStockValue(stockItem.stok)
+        ].some(value => normalizeText(value).includes(query));
+
+        return stockMatches || Boolean(
+            group && matchesExpiredSearch(group, query, currentDate)
+        );
+    }
+
     function renderRecords() {
         const body = el("expiredTableBody");
         const listView = el("expiredListView");
@@ -1070,14 +1651,20 @@
         if (!body || !listView || !detailView) return;
 
         const query = normalizeText(el("expiredSearch")?.value || "");
+        const statusFilter = el("expiredStatusFilter")?.value || "all";
+        const checkDataEnabled = Boolean(el("expiredCheckDataToggle")?.checked);
+        const checkDataFilter = el("expiredCheckDataFilter")?.value || "all";
         const currentDate = new Date();
+        const rackQuery = state.selectedRackFilter;
         const groups = groupRecordsByProduct(state.records);
-        const activeGroup = groups.find(group => group.key === state.activeDetailKey);
+        updateStatusSummary(groups, currentDate);
 
+        const activeGroup = groups.find(group => group.key === state.activeDetailKey);
         if (activeGroup) {
             listView.hidden = false;
             detailView.hidden = false;
             detailView.setAttribute("aria-hidden", "false");
+            renderInlineExecutionPanel(null);
             createDetailView(activeGroup, currentDate);
             return;
         }
@@ -1087,98 +1674,155 @@
         detailView.hidden = true;
         detailView.setAttribute("aria-hidden", "true");
 
-        const filteredGroups = groups.filter(group => {
-            if (!query) return true;
+        let filteredItems;
+        if (checkDataEnabled) {
+            const groupsByBarcode = new Map(
+                groups.map(group => [group.barcode, group])
+            );
 
-            return group.records.some(record => {
-                const status = getStatus(record, currentDate).label;
-                return [
-                    record.barcode,
-                    record.nama,
-                    record.rak,
-                    formatExpiryDate(record),
-                    getKeterangan(record, currentDate),
-                    record.eksekusi || "- 1 Bulan",
-                    status
-                ].some(value => normalizeText(value).includes(query));
+            filteredItems = state.stockRows.map((stockItem, index) => ({
+                key: `stock-${stockItem.id}-${index}`,
+                stock: stockItem,
+                group: groupsByBarcode.get(normalizeCode(stockItem.kode)) || null
+            })).filter(item => {
+                const isRegistered = Boolean(item.group);
+                if (checkDataFilter === "registered" && !isRegistered) return false;
+                if (checkDataFilter === "not-registered" && isRegistered) return false;
+
+                const applyStatusFilter = statusFilter !== "all" &&
+                    checkDataFilter !== "not-registered";
+                if (
+                    applyStatusFilter &&
+                    (!item.group || getStatus(item.group.records[0], currentDate).label !== statusFilter)
+                ) {
+                    return false;
+                }
+
+                const rackMatches = !rackQuery ||
+                    normalizeRack(item.stock.rak) === rackQuery;
+                return rackMatches && matchesStockItemSearch(
+                    item.stock,
+                    item.group,
+                    query,
+                    currentDate
+                );
             });
-        });
+        } else {
+            filteredItems = groups.filter(group => {
+                const mainRecord = group.records[0];
+                const mainStatus = getStatus(mainRecord, currentDate).label;
+                const rack = getRackValue(mainRecord);
+                const matchesStatus = statusFilter === "all" || mainStatus === statusFilter;
+                const matchesRack = !rackQuery || normalizeRack(rack) === rackQuery;
 
-        body.innerHTML = "";
-        if (!filteredGroups.length) {
+                return matchesStatus && matchesRack &&
+                    matchesExpiredSearch(group, query, currentDate);
+            }).map(group => ({
+                key: group.key,
+                group,
+                stock: getStockData(group.records[0])
+            }));
+        }
+
+        state.filteredGroupCount = filteredItems.length;
+        const totalPages = Math.max(1, Math.ceil(filteredItems.length / state.pageSize));
+        state.currentPage = Math.min(Math.max(1, state.currentPage), totalPages);
+        const start = (state.currentPage - 1) * state.pageSize;
+        const end = Math.min(start + state.pageSize, filteredItems.length);
+        const pageItems = filteredItems.slice(start, end);
+
+        body.replaceChildren();
+        if (!filteredItems.length) {
             const row = document.createElement("tr");
             const cell = document.createElement("td");
-            cell.colSpan = 7;
+            cell.colSpan = 8;
             cell.className = "expired-empty-cell";
-            cell.textContent = state.records.length
-                ? "Data tidak ditemukan."
-                : "Belum ada data expired.";
+
+            if (checkDataEnabled && !state.stockRows.length) {
+                cell.textContent = "Data Stok Toko belum tersedia.";
+            } else if (query || rackQuery || statusFilter !== "all") {
+                cell.textContent = "Data tidak ditemukan.";
+            } else if (checkDataEnabled && checkDataFilter === "not-registered") {
+                cell.textContent = "Semua produk Stok Toko sudah terdata expired.";
+            } else if (checkDataEnabled && checkDataFilter === "registered") {
+                cell.textContent = "Belum ada produk Stok Toko yang terdata expired.";
+            } else {
+                cell.textContent = state.records.length
+                    ? "Data tidak ditemukan."
+                    : "Belum ada data expired.";
+            }
+
             row.appendChild(cell);
             body.appendChild(row);
         } else {
-            filteredGroups.forEach(group => {
-                const mainRecord = group.records[0];
+            const fragment = document.createDocumentFragment();
+            pageItems.forEach(item => {
+                const group = item.group;
+                const stockItem = item.stock || {};
+                const mainRecord = group?.records[0] || null;
                 const row = document.createElement("tr");
 
-                addCell(row, mainRecord.barcode);
-                addCell(row, mainRecord.nama);
-                addCell(row, mainRecord.rak, true);
-
-                const dateCell = document.createElement("td");
-                const dateText = document.createElement("span");
-                dateText.textContent = formatExpiryDate(mainRecord);
-                dateCell.appendChild(dateText);
-
-                if (group.records.length > 1) {
-                    const moreButton = document.createElement("button");
-                    moreButton.type = "button";
-                    moreButton.className = "expired-more-link";
-                    moreButton.textContent = " ... selengkapnya";
-                    moreButton.addEventListener("click", () => {
-                        state.activeDetailKey = group.key;
-                        renderRecords();
-                    });
-                    dateCell.appendChild(moreButton);
+                if (
+                    group &&
+                    group.records.some(record => state.highlightedRecordIds.has(record.id))
+                ) {
+                    row.classList.add("expired-row-new");
+                    setHighlightAnimationOffset(
+                        row,
+                        state.recordHighlightStartedAt,
+                        RECORD_HIGHLIGHT_DURATION_MS
+                    );
                 }
-                row.appendChild(dateCell);
 
-                row.appendChild(createKeteranganCell(mainRecord, currentDate));
+                if (mainRecord) {
+                    const isPastExpiry =
+                        getStatus(mainRecord, currentDate).label === "Perlu eksekusi" &&
+                        isExpiryDatePassed(mainRecord, currentDate);
 
-                const statusCell = document.createElement("td");
-                statusCell.className = "expired-status-cell";
-                statusCell.appendChild(createStatusBadge(mainRecord, currentDate));
-                bindStatusDeleteGesture(statusCell, mainRecord, group.records);
-                row.appendChild(statusCell);
-
-                const actionCell = document.createElement("td");
-                const editButton = document.createElement("button");
-                editButton.type = "button";
-                editButton.className = "expired-edit-button";
-                const actionLabel = mainRecord.executionPending === true
-                    ? "Update"
-                    : "Edit";
-
-                if (mainRecord.executionPending === true) {
-                    editButton.classList.add("expired-edit-button-execution");
+                    if (isPastExpiry) {
+                        row.classList.add("expired-row-past");
+                        row.setAttribute("aria-label", "Tanggal expired sudah lewat");
+                    }
                 }
-                editButton.textContent = actionLabel;
-                editButton.setAttribute(
-                    "aria-label",
-                    `${actionLabel} tanggal expired ${mainRecord.nama || mainRecord.barcode}`
+
+                createBarcodeCell(
+                    row,
+                    stockItem.kode || mainRecord?.barcode,
+                    Boolean(group),
+                    checkDataEnabled
                 );
-                editButton.addEventListener("click", () => openEditModal(mainRecord));
-                actionCell.appendChild(editButton);
-                row.appendChild(actionCell);
-
-                body.appendChild(row);
-
+                addCell(row, stockItem.nama || mainRecord?.nama || "-");
+                addCell(row, formatStockValue(stockItem.stok));
+                addCell(row, stockItem.rak || "-");
+                appendExpiredRecordCells(row, group, currentDate);
+                fragment.appendChild(row);
             });
+            body.appendChild(fragment);
         }
 
-        const count = el("expiredRecordCount");
-        if (count) {
-            count.textContent = `${filteredGroups.length.toLocaleString("id-ID")} data`;
+        const showing = el("expiredShowingCount");
+        if (showing) {
+            showing.textContent =
+                `Showing ${(end - start).toLocaleString("id-ID")} of ` +
+                `${filteredItems.length.toLocaleString("id-ID")} item`;
         }
+
+        const pageInfo = el("expiredPageInfo");
+        if (pageInfo) {
+            pageInfo.textContent = `Halaman ${state.currentPage} / ${totalPages}`;
+        }
+        const previousButton = el("expiredPagePrev");
+        const nextButton = el("expiredPageNext");
+        if (previousButton) previousButton.disabled = state.currentPage <= 1;
+        if (nextButton) nextButton.disabled = state.currentPage >= totalPages;
+
+        const inlineItem = filteredItems.find(
+            item => item.group?.key === state.activeExecutionGroupKey
+        );
+        if (state.activeExecutionGroupKey && !inlineItem) {
+            state.activeExecutionGroupKey = null;
+        }
+        renderInlineExecutionPanel(inlineItem?.group || null);
     }
 
     function addCell(row, value, blankWhenEmpty = false) {
@@ -1203,12 +1847,12 @@
         row.appendChild(cell);
     }
 
-    async function loadRecords() {
+    async function loadRecords(skipRender = false) {
         if (!state.db) state.db = await openExpiredDatabase();
         const records = await readAll(state.db, EXPIRED_STORE);
         state.records = await keepLatestRecords(state.db, records);
         buildExecutionProductIndexes();
-        renderRecords();
+        if (!skipRender) renderRecords();
     }
 
     function buildExecutionProductIndexes() {
@@ -1319,10 +1963,14 @@
         updateSearchClearButton(el("expiredExecutionSearch"));
         el("expiredExecutionAutocomplete").hidden = true;
 
+        const stockData = state.stockIndex.get(normalizeCode(product.kode));
+        const rack = String(stockData?.rak || product.rak || "").trim();
         el("expiredExecutionResultBarcode").textContent = product.kode;
-        el("expiredExecutionResultRack").textContent = product.rak || "";
+        el("expiredExecutionResultRack").textContent = rack;
         el("expiredExecutionResultName").textContent =
             product.nama || "Nama barang tidak tersedia";
+        el("expiredExecutionResultStock").textContent =
+            `Stok : ${formatStockValue(stockData?.stok)}`;
         el("expiredExecutionLookupResult").hidden = false;
 
         state.scanMode = false;
@@ -1393,7 +2041,8 @@
             const barcode = document.createElement("strong");
             barcode.textContent = product.kode;
             const rack = document.createElement("span");
-            rack.textContent = product.rak || "";
+            const stockData = state.stockIndex.get(normalizeCode(product.kode));
+            rack.textContent = stockData?.rak || product.rak || "";
 
             const remove = document.createElement("button");
             remove.type = "button";
@@ -1421,7 +2070,11 @@
             name.className = "expired-lookup-result-name";
             name.textContent = product.nama || "Nama barang tidak tersedia";
 
-            card.append(top, name);
+            const stock = document.createElement("strong");
+            stock.className = "expired-lookup-result-stock";
+            stock.textContent = `Stok : ${formatStockValue(stockData?.stok)}`;
+
+            card.append(top, name, stock);
             list.appendChild(card);
         });
     }
@@ -1541,11 +2194,24 @@ async function confirmExecution() {
         }
     }
 
+    function setDateFieldError(field, visible) {
+        const error = el(field === "month" ? "expiredMonthError" : "expiredDayError");
+        const input = el(field === "month" ? "expiredMonth" : "expiredDay");
+        if (error) error.hidden = !visible;
+        if (input) input.setAttribute("aria-invalid", visible ? "true" : "false");
+    }
+
+    function clearDateFieldErrors() {
+        setDateFieldError("month", false);
+        setDateFieldError("day", false);
+    }
+
     function openModal() {
         const modal = el("expiredModal");
         state.scanTarget = "add";
         state.editingRecord = null;
         state.drafts = [];
+        clearDraftHighlights();
         state.additionalExpiryBarcode = null;
         modal.classList.remove("is-editing");
         el("expiredModalTitle").textContent = "Tambah Data Expired";
@@ -1553,12 +2219,18 @@ async function confirmExecution() {
             "Tambahkan beberapa barang, lalu simpan sekaligus.";
         el("expiredOkBtn").textContent = "Oke";
         el("expiredOkBtn").disabled = false;
+        clearDateFieldErrors();
         el("saveExpiredBatch").hidden = false;
+        el("deleteExpiredRecord").hidden = true;
+        el("deleteExpiredRecord").disabled = false;
 
         clearSelectedProduct();
         el("expiredMonth").value = "";
         el("expiredYear").value = String(getLastUsedYear());
         el("expiredExecution").value = "- 1 Bulan";
+        el("expiredRackValidation").value = "";
+        el("expiredOpnameField").hidden = false;
+        el("expiredOpnameToggle").checked = false;
         setDateEntryMode(false);
 
         const resultCard = el("expiredLookupResult");
@@ -1566,7 +2238,7 @@ async function confirmExecution() {
         state.scanMode = false;
         el("scanExpiredBarcode").classList.remove("is-scanning");
         renderScanButton("Scan");
-        setLookupMessage("Menyiapkan indeks pencarian produk dan rak toko...");
+        setLookupMessage("Menyiapkan indeks pencarian dari Stok Toko...");
         modal.hidden = false;
         modal.setAttribute("aria-hidden", "false");
         renderDrafts();
@@ -1591,6 +2263,12 @@ async function confirmExecution() {
             "Perbarui tanggal expired atau perintah eksekusi produk ini.";
         el("expiredOkBtn").textContent = "Simpan";
         el("saveExpiredBatch").hidden = true;
+        el("expiredOpnameField").hidden = true;
+        el("expiredOpnameToggle").checked = false;
+        el("deleteExpiredRecord").hidden = false;
+        el("deleteExpiredRecord").disabled = false;
+        clearDateFieldErrors();
+        el("expiredModalFooter").appendChild(el("expiredOkBtn"));
 
         clearSelectedProduct();
         selectProduct(
@@ -1598,7 +2276,8 @@ async function confirmExecution() {
                 kode: record.barcode,
                 nama: record.nama
             },
-            record.rak || ""
+            record.rak || "",
+            { skipUpdateConfirmation: true }
         );
         el("expiredMonth").value = String(record.bulan || "");
         el("expiredYear").value = String(record.tahun || new Date().getFullYear());
@@ -1620,24 +2299,30 @@ async function confirmExecution() {
     }
 
     function closeModal() {
-        if (state.updateConfirmationResolver) {
-            resolveUpdateConfirmation(false);
-        }
         stopCameraScanner();
         const modal = el("expiredModal");
         modal.hidden = true;
         modal.setAttribute("aria-hidden", "true");
         modal.classList.remove("is-editing");
+        el("expiredOpnameField").hidden = true;
+        el("expiredOpnameToggle").checked = false;
         state.drafts = [];
+        clearDraftHighlights();
         state.selectedProduct = null;
         state.selectedRack = "";
+        state.selectedUpdateTarget = null;
+        state.updateConfirmationPending = false;
         state.additionalExpiryBarcode = null;
         state.editingRecord = null;
         state.scanMode = false;
         state.scanTarget = "add";
         setDateEntryMode(false);
         el("saveExpiredBatch").hidden = false;
+        el("deleteExpiredRecord").hidden = true;
+        el("deleteExpiredRecord").disabled = false;
+        el("expiredDateRow").appendChild(el("expiredOkBtn"));
         el("expiredOkBtn").textContent = "Oke";
+        clearDateFieldErrors();
         el("expiredOkBtn").disabled = false;
     }
 
@@ -1645,6 +2330,11 @@ async function confirmExecution() {
         const product = state.selectedProduct;
         const month = Number(el("expiredMonth").value);
         const year = Number(el("expiredYear").value);
+
+        if (state.updateConfirmationPending) {
+            setLookupMessage("Selesaikan konfirmasi update terlebih dahulu.", true);
+            return;
+        }
 
         if (!product) {
             setLookupMessage(
@@ -1655,8 +2345,13 @@ async function confirmExecution() {
             el("expiredProductSearch").focus();
             return;
         }
-        if (!month) {
-            setLookupMessage("Pilih bulan expired terlebih dahulu.", true);
+
+        const monthMissing = !month;
+        const dayMissing = el("expiredDateToggle").checked && !el("expiredDay").value.trim();
+        setDateFieldError("month", monthMissing);
+        setDateFieldError("day", dayMissing);
+        if (monthMissing || dayMissing) {
+            el(monthMissing ? "expiredMonth" : "expiredDay").focus();
             return;
         }
         if (!Number.isInteger(year) || year < 2000 || year > 2100) {
@@ -1671,6 +2366,7 @@ async function confirmExecution() {
             el("expiredDay").focus();
             return;
         }
+        setDateFieldError("day", false);
 
         const barcode = normalizeCode(product.kode);
         const stock = state.stockIndex.get(barcode);
@@ -1688,35 +2384,10 @@ async function confirmExecution() {
             return;
         }
 
-        // Ambil data tersimpan tepat saat tombol Oke ditekan. Ini mencegah
-        // pemeriksaan memakai state.records yang mungkin sudah tertinggal.
-        let savedRecords;
-        try {
-            if (!state.db) state.db = await openExpiredDatabase();
-            savedRecords = await readAll(state.db, EXPIRED_STORE);
-        } catch (error) {
-            showSuccess(
-                "Data utama gagal diperiksa. Silakan coba tekan Oke kembali.",
-                true
-            );
-            console.error("Gagal memeriksa data expired sebelum input:", error);
-            return;
-        }
-
         const duplicateInDrafts = state.drafts.some(
             draft => getRecordKey(draft) === key
         );
-        let duplicateInSaved = false;
-        const existingRecordsForProduct = [];
-
-        savedRecords.forEach(record => {
-            if (getRecordKey(record) === key) duplicateInSaved = true;
-            if (normalizeCode(record.barcode) === barcode) {
-                existingRecordsForProduct.push(record);
-            }
-        });
-
-        if (duplicateInDrafts || duplicateInSaved) {
+        if (duplicateInDrafts) {
             showDuplicateExpiryWarning();
             return;
         }
@@ -1725,10 +2396,22 @@ async function confirmExecution() {
 
         const isExplicitAdditionalDate =
             state.additionalExpiryBarcode === barcode;
-        existingRecordsForProduct.sort(compareExpiryRecords);
-        const updateTarget = existingRecordsForProduct[0] || null;
+        const updateTarget = isExplicitAdditionalDate
+            ? null
+            : state.selectedUpdateTarget;
+        const hasExistingProduct = state.records.some(
+            record => normalizeCode(record.barcode) === barcode
+        );
 
-        if (updateTarget && !isExplicitAdditionalDate) {
+        if (hasExistingProduct && !isExplicitAdditionalDate && !updateTarget) {
+            showSuccess(
+                "Konfirmasi update produk belum diselesaikan. Pilih produk kembali untuk melanjutkan.",
+                true
+            );
+            return;
+        }
+
+        if (updateTarget) {
             const updateAlreadyQueued = state.drafts.some(
                 draft => draft.updateId === updateTarget.id
             );
@@ -1741,11 +2424,6 @@ async function confirmExecution() {
                 return;
             }
 
-            const confirmed = await confirmExistingProductUpdate(
-                String(updateTarget.nama || product.nama || barcode)
-            );
-            if (!confirmed) return;
-
             if (updateTarget.id === undefined || updateTarget.id === null) {
                 showSuccess(
                     "Data produk tidak memiliki ID yang diperlukan untuk update. " +
@@ -1755,7 +2433,7 @@ async function confirmExecution() {
                 return;
             }
 
-            state.drafts.push({
+            const draft = {
                 draftId: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
                 updateId: updateTarget.id,
                 barcode,
@@ -1765,10 +2443,10 @@ async function confirmExecution() {
                 tahun: year,
                 tanggal: dateEntry.day,
                 eksekusi: execution
-            });
+            };
 
+            addDraftToList(draft);
             state.additionalExpiryBarcode = null;
-            renderDrafts();
             clearSelectedProduct();
             setLookupMessage(
                 "Update ditambahkan ke daftar input. Tekan Simpan untuk menerapkan perubahan."
@@ -1777,7 +2455,7 @@ async function confirmExecution() {
             return;
         }
 
-        state.drafts.push({
+        const draft = {
             draftId: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
             barcode,
             nama: String(product.nama || ""),
@@ -1786,16 +2464,75 @@ async function confirmExecution() {
             tahun: year,
             tanggal: dateEntry.day,
             eksekusi: execution
-        });
+        };
 
+        addDraftToList(draft);
         state.additionalExpiryBarcode = null;
-        renderDrafts();
         clearSelectedProduct();
         el("expiredDay").value = "";
         setLookupMessage(
             `Tanggal expired ditambahkan ke daftar input (${state.drafts.length}).`
         );
         el("expiredProductSearch").focus();
+    }
+
+    function setHighlightAnimationOffset(row, startedAt, duration) {
+        if (!startedAt) return;
+
+        const elapsed = Math.min(
+            Date.now() - startedAt,
+            duration
+        ) / 1000;
+        row.style.setProperty(
+            "--expired-highlight-delay",
+            `-${elapsed.toFixed(3)}s`
+        );
+    }
+
+    function addDraftToList(draft) {
+        state.drafts.unshift(draft);
+        state.highlightedDraftIds.add(draft.draftId);
+        state.highlightedDraftStartedAt.set(draft.draftId, Date.now());
+
+        const existingTimer = state.draftHighlightTimers.get(draft.draftId);
+        if (existingTimer) window.clearTimeout(existingTimer);
+
+        const timer = window.setTimeout(() => {
+            state.highlightedDraftIds.delete(draft.draftId);
+            state.highlightedDraftStartedAt.delete(draft.draftId);
+            state.draftHighlightTimers.delete(draft.draftId);
+            renderDrafts();
+        }, DRAFT_HIGHLIGHT_DURATION_MS);
+        state.draftHighlightTimers.set(draft.draftId, timer);
+        renderDrafts();
+    }
+
+    function clearDraftHighlights() {
+        state.draftHighlightTimers.forEach(timer => window.clearTimeout(timer));
+        state.draftHighlightTimers.clear();
+        state.highlightedDraftIds.clear();
+        state.highlightedDraftStartedAt.clear();
+    }
+
+    function highlightSavedRecords(recordIds) {
+        if (state.recordHighlightTimer !== null) {
+            window.clearTimeout(state.recordHighlightTimer);
+            state.recordHighlightTimer = null;
+        }
+
+        state.highlightedRecordIds = new Set(recordIds);
+        state.recordHighlightStartedAt = state.highlightedRecordIds.size
+            ? Date.now()
+            : 0;
+        renderRecords();
+        if (!state.highlightedRecordIds.size) return;
+
+        state.recordHighlightTimer = window.setTimeout(() => {
+            state.highlightedRecordIds.clear();
+            state.recordHighlightStartedAt = 0;
+            state.recordHighlightTimer = null;
+            renderRecords();
+        }, RECORD_HIGHLIGHT_DURATION_MS);
     }
 
     function renderDrafts() {
@@ -1814,6 +2551,14 @@ async function confirmExecution() {
         } else {
             state.drafts.forEach(draft => {
                 const row = document.createElement("tr");
+                if (state.highlightedDraftIds.has(draft.draftId)) {
+                    row.classList.add("expired-draft-row-new");
+                    setHighlightAnimationOffset(
+                        row,
+                        state.highlightedDraftStartedAt.get(draft.draftId),
+                        DRAFT_HIGHLIGHT_DURATION_MS
+                    );
+                }
                 if (draft.updateId !== undefined && draft.updateId !== null) {
                     row.classList.add("expired-draft-row-update");
                     row.title = "Data ini akan memperbarui tanggal expired utama yang sudah terdaftar.";
@@ -1859,6 +2604,11 @@ async function confirmExecution() {
                 );
                 removeButton.title = "Hapus dari daftar input";
                 removeButton.addEventListener("click", () => {
+                    const timer = state.draftHighlightTimers.get(draft.draftId);
+                    if (timer) window.clearTimeout(timer);
+                    state.draftHighlightTimers.delete(draft.draftId);
+                    state.highlightedDraftIds.delete(draft.draftId);
+                    state.highlightedDraftStartedAt.delete(draft.draftId);
                     state.drafts = state.drafts.filter(
                         item => item.draftId !== draft.draftId
                     );
@@ -1888,8 +2638,12 @@ async function confirmExecution() {
 
         const month = Number(el("expiredMonth").value);
         const year = Number(el("expiredYear").value);
-        if (!month) {
-            setLookupMessage("Pilih bulan expired terlebih dahulu.", true);
+        const monthMissing = !month;
+        const dayMissing = el("expiredDateToggle").checked && !el("expiredDay").value.trim();
+        setDateFieldError("month", monthMissing);
+        setDateFieldError("day", dayMissing);
+        if (monthMissing || dayMissing) {
+            el(monthMissing ? "expiredMonth" : "expiredDay").focus();
             return;
         }
         if (!Number.isInteger(year) || year < 2000 || year > 2100) {
@@ -1904,6 +2658,7 @@ async function confirmExecution() {
             el("expiredDay").focus();
             return;
         }
+        setDateFieldError("day", false);
 
         const barcode = normalizeCode(state.selectedProduct.kode || original.barcode);
         rememberExpiryYear(year);
@@ -2007,6 +2762,7 @@ async function confirmExecution() {
         if (!state.drafts.length) return;
 
         const saveButton = el("saveExpiredBatch");
+        const addToOpname = el("expiredOpnameToggle")?.checked === true;
         saveButton.disabled = true;
         saveButton.textContent = "Menyimpan...";
 
@@ -2019,6 +2775,7 @@ async function confirmExecution() {
             let savedCount = 0;
             let duplicateCount = 0;
             let missingUpdateCount = 0;
+            const savedRecordIds = new Set();
 
             await new Promise((resolve, reject) => {
                 const tx = state.db.transaction(EXPIRED_STORE, "readwrite");
@@ -2101,6 +2858,7 @@ async function confirmExecution() {
                             delete updatedRecord.executionMarkedAt;
 
                             store.put(updatedRecord);
+                            savedRecordIds.add(draft.updateId);
                             recordsById.set(draft.updateId, updatedRecord);
                             keyOwners.set(key, draft.updateId);
 
@@ -2131,7 +2889,7 @@ async function confirmExecution() {
                             return;
                         }
 
-                        store.add({
+                        const addRequest = store.add({
                             barcode: draft.barcode,
                             nama: draft.nama,
                             rak: draft.rak,
@@ -2144,6 +2902,9 @@ async function confirmExecution() {
                             eksekusi: draft.eksekusi || "- 1 Bulan",
                             createdAt: new Date().toISOString()
                         });
+                        addRequest.onsuccess = () => {
+                            savedRecordIds.add(addRequest.result);
+                        };
 
                         keyOwners.set(key, `new-${draft.draftId}`);
                         savedCount += 1;
@@ -2160,8 +2921,24 @@ async function confirmExecution() {
                 );
             });
 
+            let opnameSaveFailed = false;
+            if (addToOpname && typeof window.addProductsToOpname === "function") {
+                const opnameProducts = draftsToSave.map(draft => {
+                    const stock = state.stockIndex.get(normalizeCode(draft.barcode));
+                    return {
+                        barcode: draft.barcode,
+                        nama: stock?.nama || draft.nama,
+                        rak: stock?.rak || draft.rak || "-",
+                        stok: stock?.stok ?? ""
+                    };
+                });
+                opnameSaveFailed = window.addProductsToOpname(opnameProducts) === false;
+            }
+
             state.drafts = [];
-            await loadRecords();
+            clearDraftHighlights();
+            await loadRecords(true);
+            highlightSavedRecords(savedRecordIds);
             closeModal();
 
             if (savedCount > 0) {
@@ -2174,9 +2951,17 @@ async function confirmExecution() {
                 if (missingUpdateCount > 0) {
                     message += ` ${missingUpdateCount.toLocaleString("id-ID")} update tidak ditemukan.`;
                 }
-                showSuccess(message, missingUpdateCount > 0);
+                if (opnameSaveFailed) {
+                    message += " Data Opname gagal ditambahkan. Periksa ruang penyimpanan browser.";
+                }
+                showSuccess(message, missingUpdateCount > 0 || opnameSaveFailed);
             } else if (duplicateCount > 0) {
-                showSuccess(DUPLICATE_EXPIRY_MESSAGE, true);
+                showSuccess(
+                    opnameSaveFailed
+                        ? DUPLICATE_EXPIRY_MESSAGE + " Data Opname gagal ditambahkan."
+                        : DUPLICATE_EXPIRY_MESSAGE,
+                    true
+                );
             } else if (missingUpdateCount > 0) {
                 showSuccess(
                     "Data utama sudah berubah atau tidak ditemukan. " +
@@ -2205,7 +2990,7 @@ async function confirmExecution() {
             value => value !== undefined && value !== null
         ))];
 
-        if (!record || !ids.length) return;
+        if (!record || !ids.length) return false;
 
         const isGroupDeletion = ids.length > 1;
         const productName = record.nama || record.barcode || "barang ini";
@@ -2213,7 +2998,12 @@ async function confirmExecution() {
             ? `Hapus seluruh ${ids.length.toLocaleString("id-ID")} tanggal expired untuk ${productName}?`
             : `Hapus data expired untuk ${productName}?`;
 
-        if (!window.confirm(confirmationMessage)) return;
+        const confirmed = await window.showAppConfirm(confirmationMessage, {
+            title: "Hapus Data Expired",
+            confirmText: "Hapus",
+            destructive: true
+        });
+        if (!confirmed) return false;
 
         try {
             if (!state.db) state.db = await openExpiredDatabase();
@@ -2235,9 +3025,26 @@ async function confirmExecution() {
                     ? `Berhasil! ${ids.length.toLocaleString("id-ID")} tanggal expired untuk barang telah dihapus.`
                     : "Berhasil! Data expired telah dihapus."
             );
+            return true;
         } catch (error) {
             showSuccess("Data gagal dihapus. Silakan coba lagi.", true);
+            return false;
         }
+    }
+
+    async function deleteEditedRecord() {
+        const record = state.editingRecord;
+        const button = el("deleteExpiredRecord");
+        if (!record || !button || button.disabled) return;
+
+        button.disabled = true;
+        const deleted = await deleteRecord(record.id);
+        if (deleted) {
+            closeModal();
+            return;
+        }
+
+        if (state.editingRecord) button.disabled = false;
     }
 
     function bindStatusDeleteGesture(cell, record, recordsToDelete = [record]) {
@@ -2297,40 +3104,23 @@ async function confirmExecution() {
         });
     }
 
-    let successTimer = null;
-
-    function hideSuccess() {
-        const popup = el("expiredSuccessPopup");
-        if (!popup) return;
-
-        popup.hidden = true;
-        popup.setAttribute("aria-hidden", "true");
-
-        if (successTimer !== null) {
-            clearTimeout(successTimer);
-            successTimer = null;
-        }
-    }
-
     function showSuccess(message, isError = false) {
-        const popup = el("expiredSuccessPopup");
-        if (!popup) return;
+        const isRackWarning = isError && [
+            "Rak tidak sesuai",
+            "Belum terdaftar Rak"
+        ].includes(String(message).trim());
 
-        el("expiredSuccessTitle").textContent = isError ? "Belum berhasil" : "Berhasil";
-        el("expiredSuccessMessage").textContent = message;
-
-        const icon = el("expiredSuccessIcon");
-        icon.textContent = isError ? "!" : "✓";
-        icon.classList.toggle("is-error", !!isError);
-
-        popup.hidden = false;
-        popup.setAttribute("aria-hidden", "false");
-
-        if (successTimer !== null) clearTimeout(successTimer);
-        successTimer = window.setTimeout(
-            hideSuccess,
-            isError ? 3600 : 2200
-        );
+        window.showGlobalPopup({
+            title: isError
+                ? (isRackWarning ? "" : "Belum berhasil")
+                : "Berhasil",
+            message,
+            messageStrong: isRackWarning,
+            type: isError ? "warning" : "success",
+            showButton: false,
+            closeOnBackdrop: true,
+            autoCloseMs: isError ? 0 : 2200
+        });
     }
 
     function stopCameraScanner() {
@@ -2416,7 +3206,7 @@ async function confirmExecution() {
             state.scanMode = false;
             el("scanExpiredBarcode").classList.remove("is-scanning");
             renderScanButton("Scan");
-            setLookupMessage(`Barcode ${code} tidak ditemukan di Master Produk.`, true);
+            setLookupMessage(`Barcode ${code} tidak ditemukan di Stok Toko.`, true);
             input.focus();
         }
     }
@@ -2496,26 +3286,38 @@ async function confirmExecution() {
     }
 
     function setupEvents() {
-        setupSearchClearButton("expiredProductSearch");
+        setupSearchClearButton("expiredProductSearch", clearSelectedProduct);
         setupSearchClearButton("expiredExecutionSearch");
+        setupSearchClearButton("expiredRackValidation", () => {
+            const rackInput = el("expiredRackValidation");
+            closeRackAutocomplete(rackInput);
+            rackInput?.dispatchEvent(new Event("change", { bubbles: true }));
+        });
+        el("expiredRackValidation")?.parentElement
+            ?.querySelector(".expired-search-clear")
+            ?.addEventListener("pointerdown", event => event.preventDefault());
+        setupRackAutocomplete();
 
-        el("expiredUpdateConfirmContinue")?.addEventListener(
-            "click",
-            () => resolveUpdateConfirmation(true)
+        el("expiredRackValidation")?.addEventListener(
+            "change",
+            () => validateSelectedProductRack()
         );
-        el("expiredUpdateConfirmCancel")?.addEventListener(
+        el("addExpiredData")?.addEventListener("click", openModal);
+        el("cancelExpiredInlineExecution")?.addEventListener(
             "click",
-            () => resolveUpdateConfirmation(false)
+            closeInlineExecution
         );
-        el("expiredUpdateConfirm")?.addEventListener("click", event => {
-            if (event.target === el("expiredUpdateConfirm")) {
-                resolveUpdateConfirmation(false);
+        el("confirmExpiredInlineExecution")?.addEventListener("click", () => {
+            const group = groupRecordsByProduct(state.records).find(
+                item => item.key === state.activeExecutionGroupKey
+            );
+            if (group) executeInlineProduct(group);
+        });
+        el("expiredInlineExecution")?.addEventListener("click", event => {
+            if (event.target === el("expiredInlineExecution")) {
+                closeInlineExecution();
             }
         });
-
-        el("expiredSuccessPopup")?.addEventListener("click", hideSuccess);
-        el("addExpiredData")?.addEventListener("click", openModal);
-        el("openExpiredExecution")?.addEventListener("click", openExecutionModal);
         el("closeExpiredExecution")?.addEventListener("click", closeExecutionModal);
         el("cancelExpiredExecution")?.addEventListener("click", closeExecutionModal);
         el("expiredExecutionModal")?.addEventListener("click", event => {
@@ -2606,6 +3408,7 @@ async function confirmExecution() {
         );
         el("closeExpiredModal")?.addEventListener("click", closeModal);
         el("cancelExpiredModal")?.addEventListener("click", closeModal);
+        el("deleteExpiredRecord")?.addEventListener("click", deleteEditedRecord);
         el("expiredModal")?.addEventListener("click", event => {
             if (event.target === el("expiredModal")) closeModal();
         });
@@ -2614,16 +3417,183 @@ async function confirmExecution() {
                 closeDetailView();
             }
         });
-        el("expiredSearch")?.addEventListener("input", renderRecords);
+        el("expiredSearch")?.addEventListener("input", () => {
+            state.currentPage = 1;
+            state.activeExecutionGroupKey = null;
+            renderRecords();
+        });
+        const isStatusFilterBlocked = () => Boolean(
+            el("expiredCheckDataToggle")?.checked &&
+            el("expiredCheckDataFilter")?.value === "not-registered"
+        );
+
+        const hideStatusFilterWarning = () => {
+            const warning = el("expiredStatusFilterWarning");
+            if (!warning) return;
+            warning.hidden = true;
+            warning.classList.remove("is-visible", "is-blinking");
+            if (state.statusFilterWarningTimer) {
+                clearTimeout(state.statusFilterWarningTimer);
+                state.statusFilterWarningTimer = null;
+            }
+        };
+
+        const showStatusFilterWarning = () => {
+            const warning = el("expiredStatusFilterWarning");
+            if (!warning) return;
+            warning.hidden = false;
+            warning.classList.add("is-visible", "is-blinking");
+            if (state.statusFilterWarningTimer) {
+                clearTimeout(state.statusFilterWarningTimer);
+            }
+            state.statusFilterWarningTimer = setTimeout(() => {
+                warning.classList.remove("is-blinking");
+                state.statusFilterWarningTimer = null;
+            }, 3000);
+        };
+
+        let statusWarningDismissedOnPointer = false;
+
+        document.addEventListener("pointerdown", () => {
+            const warning = el("expiredStatusFilterWarning");
+            if (!warning || warning.hidden) return;
+            hideStatusFilterWarning();
+            statusWarningDismissedOnPointer = true;
+            setTimeout(() => {
+                statusWarningDismissedOnPointer = false;
+            }, 0);
+        }, true);
+
+        const syncStatusFilterAvailability = () => {
+            const statusFilter = el("expiredStatusFilter");
+            const blocked = isStatusFilterBlocked();
+            if (!statusFilter) return;
+            statusFilter.disabled = false;
+            statusFilter.setAttribute("aria-disabled", String(blocked));
+            statusFilter.classList.toggle("is-blocked", blocked);
+            if (!blocked) hideStatusFilterWarning();
+        };
+
+        const statusFilter = el("expiredStatusFilter");
+        statusFilter?.addEventListener("pointerdown", event => {
+            if (!isStatusFilterBlocked()) return;
+            event.preventDefault();
+            if (statusWarningDismissedOnPointer) return;
+            showStatusFilterWarning();
+        });
+        statusFilter?.addEventListener("keydown", event => {
+            if (!isStatusFilterBlocked() || event.key === "Tab") return;
+            event.preventDefault();
+            showStatusFilterWarning();
+        });
+        statusFilter?.addEventListener("change", event => {
+            if (isStatusFilterBlocked()) {
+                event.target.value = "all";
+                showStatusFilterWarning();
+                return;
+            }
+            hideStatusFilterWarning();
+            state.currentPage = 1;
+            state.activeExecutionGroupKey = null;
+            renderRecords();
+        });
+
+        const checkDataToggle = el("expiredCheckDataToggle");
+        const checkDataControl = checkDataToggle?.closest(
+            ".expired-check-data-control"
+        );
+        const syncCheckDataLayout = enabled => {
+            const isActive = Boolean(enabled);
+            checkDataControl?.classList.toggle("is-active", isActive);
+            checkDataControl?.parentElement?.classList.toggle(
+                "is-check-data-active",
+                isActive
+            );
+        };
+
+        syncCheckDataLayout(checkDataToggle?.checked);
+        syncStatusFilterAvailability();
+        checkDataToggle?.addEventListener("change", event => {
+            const enabled = Boolean(event.target.checked);
+            const filter = el("expiredCheckDataFilter");
+            if (filter) filter.hidden = !enabled;
+            syncCheckDataLayout(enabled);
+            hideStatusFilterWarning();
+            syncStatusFilterAvailability();
+            state.currentPage = 1;
+            state.activeExecutionGroupKey = null;
+            renderRecords();
+        });
+        el("expiredCheckDataFilter")?.addEventListener("change", () => {
+            hideStatusFilterWarning();
+            syncStatusFilterAvailability();
+            state.currentPage = 1;
+            state.activeExecutionGroupKey = null;
+            renderRecords();
+        });
+        el("expiredRackFilter")?.addEventListener("input", () => {
+            state.selectedRackFilter = "";
+            state.currentPage = 1;
+            state.activeExecutionGroupKey = null;
+            renderRecords();
+        });
+        el("expiredRackFilter")?.addEventListener("change", event => {
+            if (event.target.dataset.rackSelectionCommitted !== "true") return;
+
+            state.selectedRackFilter = normalizeRack(event.target.value);
+            delete event.target.dataset.rackSelectionCommitted;
+            state.currentPage = 1;
+            state.activeExecutionGroupKey = null;
+            renderRecords();
+        });
+        el("expiredPagePrev")?.addEventListener("click", () => {
+            if (state.currentPage <= 1) return;
+            state.currentPage -= 1;
+            state.activeExecutionGroupKey = null;
+            renderRecords();
+        });
+        el("expiredPageNext")?.addEventListener("click", () => {
+            const totalPages = Math.max(
+                1,
+                Math.ceil(state.filteredGroupCount / state.pageSize)
+            );
+            if (state.currentPage >= totalPages) return;
+            state.currentPage += 1;
+            state.activeExecutionGroupKey = null;
+            renderRecords();
+        });
         el("expiredDateToggle")?.addEventListener("change", event => {
             setDateEntryMode(event.target.checked);
+            setDateFieldError("day", false);
+        });
+        el("expiredYear")?.addEventListener("focus", event => {
+            const field = event.target;
+            const lastPosition = String(field.value || "").length;
+            if (!lastPosition) return;
+
+            window.requestAnimationFrame(() => {
+                if (document.activeElement === field) {
+                    field.setSelectionRange(lastPosition - 1, lastPosition);
+                }
+            });
+        });
+        el("expiredYear")?.addEventListener("input", event => {
+            event.target.value = event.target.value.replace(/\D/g, "").slice(0, 4);
         });
         el("expiredYear")?.addEventListener("change", event => {
             rememberExpiryYear(event.target.value);
         });
+        el("expiredMonth")?.addEventListener("change", () => {
+            setDateFieldError("month", false);
+        });
+        el("expiredDay")?.addEventListener("input", () => {
+            setDateFieldError("day", false);
+        });
         el("expiredProductSearch")?.addEventListener("input", () => {
             state.additionalExpiryBarcode = null;
             state.selectedProduct = null;
+            state.selectedUpdateTarget = null;
+            state.updateConfirmationPending = false;
             el("expiredSelectedBarcode").value = "";
             el("expiredSelectedName").value = "";
             el("expiredSelectedRack").value = "";
@@ -2661,8 +3631,8 @@ async function confirmExecution() {
                 selectProduct(exact);
             } else if (state.scanMode) {
                 setLookupMessage(
-                    "Barcode tidak ditemukan di Master Produk. " +
-                    "Periksa barcode atau unggah master produk terbaru.",
+                    "Barcode tidak ditemukan di Stok Toko. " +
+                    "Periksa barcode atau unggah data Stok Toko terbaru.",
                     true
                 );
                 state.scanMode = false;
@@ -2757,9 +3727,11 @@ async function confirmExecution() {
         el("saveExpiredBatch")?.addEventListener("click", saveBatch);
         document.addEventListener("keydown", event => {
             if (event.key !== "Escape") return;
-            if (el("expiredUpdateConfirm") && !el("expiredUpdateConfirm").hidden) {
-                event.preventDefault();
-                resolveUpdateConfirmation(false);
+            if (
+                el("expiredInlineExecution") &&
+                !el("expiredInlineExecution").hidden
+            ) {
+                closeInlineExecution();
             } else if (
                 el("expiredCameraModal") &&
                 !el("expiredCameraModal").hidden
@@ -2840,7 +3812,17 @@ async function confirmExecution() {
     async function initExpiredPage() {
         // The menu markup is inserted only when the user first opens Data Expired.
         if (!el("expiredTableBody")) return;
-        if (initialized) return;
+        if (initialized) {
+            if (!state.stockIndexLoaded) {
+                try {
+                    await loadStockIndex();
+                    renderRecords();
+                } catch (error) {
+                    console.warn("Stok Toko belum dapat diperbarui:", error);
+                }
+            }
+            return;
+        }
         if (initPromise) return initPromise;
 
         initPromise = (async () => {
@@ -2848,6 +3830,11 @@ async function confirmExecution() {
             setupEvents();
             try {
                 state.db = await openExpiredDatabase();
+                try {
+                    await loadStockIndex();
+                } catch (stockError) {
+                    console.warn("Stok Toko belum dapat dibaca:", stockError);
+                }
                 await loadRecords();
             } catch (error) {
                 const body = el("expiredTableBody");
@@ -2855,11 +3842,11 @@ async function confirmExecution() {
                     body.innerHTML = "";
                     const row = document.createElement("tr");
                     const cell = document.createElement("td");
-                    cell.colSpan = 7;
+                    cell.colSpan = 8;
                     cell.className = "expired-empty-cell";
                     cell.textContent =
-                "Data expired belum dapat dibaca. Silakan " +
-                "refresh aplikasi.";
+                        "Data expired belum dapat dibaca. Silakan " +
+                        "refresh aplikasi.";
                     row.appendChild(cell);
                     body.appendChild(row);
                 }
