@@ -1,0 +1,519 @@
+.opname-control-card {
+    padding: 16px;
+    border-radius: 16px;
+    background: #ffffff;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, .08);
+}
+
+.opname-top-controls {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 12px;
+}
+
+.opname-rack-field {
+    position: relative;
+    flex: 0 1 340px;
+    min-width: 0;
+}
+
+.opname-rack-field input {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    height: 42px;
+    padding: 0 14px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    background: #ffffff;
+    color: #222222;
+    font: inherit;
+    font-size: 16px;
+    outline: none;
+}
+
+.opname-rack-list {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    left: 0;
+    z-index: 30;
+    max-height: 230px;
+    overflow-y: auto;
+    padding: 5px;
+    border: 1px solid #e1e5e8;
+    border-radius: 10px;
+    background: #ffffff;
+    box-shadow: 0 5px 18px rgba(0, 0, 0, .14);
+}
+
+.opname-rack-list[hidden] {
+    display: none !important;
+}
+
+.opname-rack-option {
+    display: block;
+    width: 100%;
+    min-height: 42px;
+    margin: 0 0 5px;
+    padding: 9px 12px;
+    border: 1px solid #e3e6e8;
+    border-radius: 8px;
+    background: #ffffff;
+    color: #222222;
+    font: inherit;
+    font-size: 16px;
+    text-align: left;
+    cursor: pointer;
+}
+
+.opname-rack-option:last-child {
+    margin-bottom: 0;
+}
+
+.opname-rack-empty {
+    padding: 10px 8px;
+    color: #777777;
+    font-size: 14px;
+}
+
+.opname-toggle-control {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-left: auto;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    user-select: none;
+}
+
+.opname-switch {
+    position: relative;
+    display: inline-block;
+    flex: 0 0 auto;
+    width: 48px;
+    height: 28px;
+}
+
+.opname-switch input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+}
+
+.opname-slider {
+    position: absolute;
+    inset: 0;
+    border-radius: 30px;
+    background: #bdbdbd;
+    transition: background .2s ease;
+}
+
+.opname-slider::before {
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: #ffffff;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, .25);
+    content: "";
+    transition: transform .2s ease;
+}
+
+.opname-switch input:checked + .opname-slider {
+    background: #2196f3;
+}
+
+.opname-switch input:checked + .opname-slider::before {
+    transform: translateX(20px);
+}
+
+.opname-search-row {
+    display: flex;
+    align-items: stretch;
+    gap: 10px;
+    width: 100%;
+}
+
+.opname-search-wrap {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.opname-search-wrap input {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    min-height: 46px;
+    padding: 0 12px;
+    border: 1px solid #d5dbe0;
+    border-radius: 8px;
+    background: #ffffff;
+    color: #222222;
+    font: inherit;
+    font-size: 15px;
+    outline: none;
+}
+
+.opname-scan-button {
+    display: inline-flex;
+    flex: 0 0 110px;
+    min-height: 46px;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 8px;
+    background: #1976d2;
+    color: #ffffff;
+    font: inherit;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.opname-scan-icon {
+    position: relative;
+    display: inline-block;
+    width: 19px;
+    height: 19px;
+}
+
+.opname-scan-icon span {
+    position: absolute;
+    width: 7px;
+    height: 7px;
+    border-color: currentColor;
+    border-style: solid;
+}
+
+.opname-scan-icon span:nth-child(1) { top: 0; left: 0; border-width: 2px 0 0 2px; }
+.opname-scan-icon span:nth-child(2) { top: 0; right: 0; border-width: 2px 2px 0 0; }
+.opname-scan-icon span:nth-child(3) { right: 0; bottom: 0; border-width: 0 2px 2px 0; }
+.opname-scan-icon span:nth-child(4) { bottom: 0; left: 0; border-width: 0 0 2px 2px; }
+
+.opname-item-info {
+    margin-top: 10px;
+    color: #64748b;
+    font-size: 13px;
+}
+
+.opname-saved-section {
+    margin-top: 18px;
+}
+
+.opname-saved-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin: 0 2px 10px;
+}
+
+.opname-saved-heading h3 {
+    margin: 0;
+    color: #263746;
+    font-size: 17px;
+    font-weight: 700;
+}
+
+.opname-saved-heading span {
+    display: inline-flex;
+    min-width: 26px;
+    min-height: 26px;
+    align-items: center;
+    justify-content: center;
+    padding: 0 7px;
+    border-radius: 20px;
+    background: #e8eef4;
+    color: #405363;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.opname-saved-results {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+}
+
+/* Susunan kartu mengikuti kartu data tersimpan Mode Kalkulasi APK Opname. */
+.mk-product-result {
+    padding: 15px 16px;
+    border-radius: 12px;
+    background: #ffffff;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, .07);
+}
+
+.mk-saved-product-card {
+    position: relative;
+    border-left: 5px solid transparent;
+    cursor: pointer;
+    touch-action: pan-y;
+    transition: transform .18s ease, opacity .18s ease, background-color .18s ease;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.mk-saved-product-card.is-copied {
+    border-left-color: #56636e;
+    background: #c4cbd2;
+}
+
+.mk-saved-product-card.is-removing {
+    opacity: 0;
+    transform: translateX(-110%);
+}
+
+.mk-product-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.mk-product-code-group {
+    display: flex;
+    flex: 1 1 auto;
+    min-width: 0;
+    align-items: center;
+    gap: 7px;
+}
+
+.mk-product-code {
+    min-width: 0;
+    color: #171717;
+    font-size: clamp(16px, 3.8vw, 22px);
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
+.mk-copy-code-button {
+    display: inline-flex;
+    flex: 0 0 30px;
+    width: 30px;
+    height: 30px;
+    align-items: center;
+    justify-content: center;
+    padding: 5px;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: #52616d;
+    cursor: pointer;
+}
+
+.mk-copy-code-button svg {
+    display: block;
+    width: 22px;
+    height: 22px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.mk-product-rack {
+    flex: 0 0 auto;
+    color: #222222;
+    font-size: clamp(15px, 3.5vw, 20px);
+    text-align: right;
+}
+
+.mk-product-divider {
+    width: 100%;
+    margin: 9px 0 10px;
+    border-top: 2px solid #77818a;
+}
+
+.mk-product-bottom {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 14px;
+}
+
+.mk-product-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    color: #222222;
+    font-size: clamp(15px, 3.6vw, 20px);
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+}
+
+.mk-product-stock {
+    flex: 0 0 auto;
+    color: #333333;
+    font-size: clamp(14px, 3.2vw, 17px);
+    font-weight: 700;
+    text-align: right;
+    white-space: nowrap;
+}
+
+.opname-empty {
+    padding: 16px;
+    border-radius: 12px;
+    background: #ffffff;
+    color: #777777;
+    font-size: 14px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, .07);
+}
+
+.opname-confirm-overlay,
+.opname-scanner-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 13000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 18px;
+    background: rgba(15, 23, 42, .58);
+}
+
+.opname-confirm-overlay[hidden],
+.opname-scanner-overlay[hidden] {
+    display: none !important;
+}
+
+.opname-confirm-dialog {
+    width: min(100%, 420px);
+    padding: 20px;
+    border-radius: 16px;
+    background: #ffffff;
+    box-shadow: 0 18px 55px rgba(15, 23, 42, .24);
+}
+
+.opname-confirm-dialog h3 {
+    margin: 0 0 8px;
+    color: #243746;
+    font-size: 18px;
+}
+
+.opname-confirm-dialog p {
+    margin: 0;
+    color: #64748b;
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.opname-confirm-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 9px;
+    margin-top: 18px;
+}
+
+.opname-confirm-actions button {
+    min-height: 40px;
+    padding: 0 15px;
+    border: 0;
+    border-radius: 8px;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.opname-cancel-button { background: #eef2f6; color: #475569; }
+.opname-delete-button { background: #dc2626; color: #ffffff; }
+
+.opname-toast,
+.opname-undo-toast {
+    position: fixed;
+    right: 16px;
+    bottom: 18px;
+    left: 16px;
+    z-index: 14000;
+    display: flex;
+    max-width: 520px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 0 auto;
+    padding: 12px 14px;
+    border-radius: 10px;
+    background: #263746;
+    color: #ffffff;
+    font-size: 13px;
+    box-shadow: 0 5px 18px rgba(0, 0, 0, .2);
+}
+
+.opname-toast[hidden],
+.opname-undo-toast[hidden] { display: none !important; }
+
+.opname-undo-toast button {
+    flex: 0 0 auto;
+    padding: 5px 7px;
+    border: 0;
+    background: transparent;
+    color: #93c5fd;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.opname-scanner-card {
+    position: relative;
+    display: flex;
+    width: min(100%, 640px);
+    height: min(68dvh, 720px);
+    min-height: 300px;
+    overflow: hidden;
+    border-radius: 18px;
+    background: #000000;
+}
+
+#opnameReader,
+#opnameReader > div,
+#opnameReader video {
+    width: 100% !important;
+    height: 100% !important;
+}
+
+#opnameReader video { object-fit: cover; }
+#opnameReader #qr-shaded-region,
+#opnameReader #opnameReader__dashboard { display: none !important; }
+
+.opname-torch-button {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    width: 44px;
+    height: 44px;
+    border: 0;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, .5);
+    color: #ffffff;
+}
+
+.opname-torch-button::before {
+    display: block;
+    width: 24px;
+    height: 24px;
+    margin: auto;
+    background: currentColor;
+    content: "";
+    clip-path: polygon(43% 0, 18% 58%, 43% 58%, 36% 100%, 83% 38%, 57% 38%, 68% 0);
+}
+
+.opname-torch-button.is-active { background: #16834a; }
+
+@media (max-width: 700px) {
+    .opname-control-card { padding: 12px; }
+    .opname-top-controls { gap: 8px; }
+    .opname-rack-field { flex: 1 1 0; }
+    .opname-toggle-control { gap: 5px; font-size: 12px; }
+    .opname-search-row { gap: 7px; }
+    .opname-scan-button { flex-basis: 88px; padding: 0 8px; font-size: 14px; }
+    .mk-product-result { padding: 13px 12px; }
+    .mk-product-bottom { gap: 8px; }
+}
