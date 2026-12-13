@@ -203,12 +203,12 @@
 }
 
 .expired-registration-indicator.is-registered::before {
-    width: 8px;
-    height: 6px;
-    background: currentColor;
-    clip-path: polygon(0 42%, 18% 24%, 40% 55%, 82% 0, 100% 17%, 42% 100%);
+    width: 7px;
+    height: 4px;
+    border-left: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
     content: "";
-    transform: translateY(-1px);
+    transform: translateY(-1px) rotate(-45deg);
 }
 
 .expired-registration-indicator.is-not-registered {
@@ -2323,6 +2323,31 @@
     box-sizing: border-box;
 }
 
+@media (min-width: 701px) {
+    .expired-status-filter {
+        flex: 0 0 150px;
+        width: 150px;
+        min-width: 150px;
+        max-width: 150px;
+    }
+
+    .expired-toolbar-filters.is-check-data-active .expired-check-data-control {
+        flex: 1 1 auto;
+        min-width: 240px;
+    }
+
+    .expired-toolbar-filters.is-check-data-active .expired-check-data-filter-wrap {
+        display: flex;
+        flex: 1 1 180px;
+        min-width: 160px;
+    }
+
+    .expired-toolbar-filters.is-check-data-active .expired-check-data-filter {
+        width: 100%;
+        min-width: 160px;
+    }
+}
+
 .expired-status-filter.is-blocked {
     opacity: 0.62;
     cursor: not-allowed;
@@ -2371,7 +2396,7 @@
 }
 
 .expired-status-filter-warning.is-blinking {
-    animation: expired-filter-warning-blink 0.5s ease-in-out 6;
+    animation: expired-filter-warning-blink 0.5s ease-in-out 3;
 }
 
 @keyframes expired-filter-warning-blink {
@@ -2631,14 +2656,14 @@
         grid-row: 2;
         align-self: start;
         justify-self: end;
-        margin: 0;
+        margin: 14px 0 0;
     }
 
     #expiredListView > .expired-search-wrap {
         grid-column: 1;
         grid-row: 2;
         width: 100%;
-        margin: 0;
+        margin: 14px 0 0;
     }
 
     #expiredListView > .expired-showing-count {
