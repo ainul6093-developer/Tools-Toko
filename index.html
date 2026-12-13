@@ -5,7 +5,7 @@
         <meta charset="utf-8">
         <meta content="width=device-width, initial-scale=1.0" name="viewport">
         <title>Tools Toko</title>
-        <link href="css/style.css?v=19" rel="stylesheet">
+        <link href="css/style.css?v=24" rel="stylesheet">
     </head>
     <body>
         <!-- =========================
@@ -67,6 +67,10 @@
                 <a class="nav-item" data-page="toko" href="#toko">
                     <span class="nav-icon">🏪</span>
                     <span>Toko</span>
+                </a>
+                <a class="nav-item" data-page="opname" href="#opname">
+                    <span class="nav-icon">📋</span>
+                    <span>Opname</span>
                 </a>
                 <div class="nav-group" id="laporanGroup">
                     <button
@@ -259,6 +263,11 @@
                 class="page"
                 data-page-fragment="data-expired"
                 id="page-data-expired"></section>
+            <section
+                aria-busy="false"
+                class="page"
+                data-page-fragment="opname"
+                id="page-opname"></section>
             <!-- =====================
                  DEVELOPER
                  ====================== -->
@@ -330,13 +339,14 @@
     </div>
 </section>
         </main>
-        <script src="js/app.js?v=29"></script>
+        <script src="js/app.js?v=41"></script>
         <!-- PEMBACA EXCEL -->
         <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
         <script src="js/master/stok-toko.js?v=18"></script>
-        <script src="js/master/stok-gudang.js?v=18"></script>
-        <script src="js/master/master-produk.js?v=16"></script>
+        <script src="js/master/stok-gudang.js?v=19"></script>
+        <script src="js/master/master-produk.js?v=17"></script>
         <script src="https://unpkg.com/html5-qrcode"></script>
-        <script src="js/laporan/data-expired.js?v=38"></script>
+        <script src="js/laporan/data-expired.js?v=52"></script>
+            <script src="js/opname.js?v=1"></script>
     </body>
 </html>
