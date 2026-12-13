@@ -40,6 +40,23 @@ body {
     transform: translateY(-50%);
 }
 
+/* Pencarian utama halaman: setengah lebar pada desktop, penuh pada layar kecil. */
+@media (min-width: 701px) {
+    .master-search,
+    .stock-search-wrap,
+    .expired-search-wrap {
+        width: 50%;
+    }
+}
+
+@media (max-width: 700px) {
+    .master-search,
+    .stock-search-wrap,
+    .expired-search-wrap {
+        width: 100%;
+    }
+}
+
 /*=========================================
    HEADER
 =========================================*/
@@ -861,3 +878,122 @@ body {
     background: #f8fafc;
     border-color: #cbd5e1;
 }
+
+/* =========================================
+   GLOBAL APP DIALOG
+   Ukuran mengikuti konfirmasi reset APK Opname.
+========================================= */
+
+.app-dialog-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 10000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: rgba(0, 0, 0, 0.35);
+}
+
+.app-dialog-backdrop[hidden] {
+    display: none !important;
+}
+
+.app-dialog-card {
+    width: min(360px, calc(100vw - 40px));
+    max-height: calc(100dvh - 40px);
+    overflow-y: auto;
+    padding: 22px;
+    border-radius: 16px;
+    background: #ffffff;
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.2);
+    text-align: center;
+    font-family: inherit;
+}
+
+.app-dialog-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 10px;
+    font-size: 30px;
+    line-height: 1;
+}
+
+.app-dialog-icon svg {
+    display: block;
+    width: 38px;
+    height: 38px;
+}
+
+.app-dialog-title {
+    margin: 0 0 8px;
+    color: #222222;
+    font-size: 19px;
+    font-weight: 700;
+    line-height: 1.3;
+}
+
+.app-dialog-title[hidden] {
+    display: none !important;
+}
+
+.app-dialog-message {
+    margin: 0 0 20px;
+    color: #666666;
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+.app-dialog-message.is-strong,
+.app-dialog-message strong {
+    font-weight: 700;
+}
+
+.app-dialog-actions {
+    display: flex;
+    gap: 10px;
+    width: 100%;
+}
+
+.app-dialog-button {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 11px;
+    border: 0;
+    border-radius: 9px;
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1.25;
+    cursor: pointer;
+}
+
+.app-dialog-secondary {
+    background: #eeeeee;
+    color: #263238;
+}
+
+.app-dialog-primary {
+    background: #2563eb;
+    color: #ffffff;
+}
+
+.app-dialog-primary.is-danger {
+    background: #d32f2f;
+    color: #ffffff;
+}
+
+.app-dialog-button:focus-visible {
+    outline: 3px solid rgba(37, 99, 235, 0.28);
+    outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .app-dialog-button {
+        transition: none;
+    }
+}
+
