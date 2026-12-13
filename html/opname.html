@@ -1,0 +1,100 @@
+<div class="page-header">
+    <div class="page-header-icon">📋</div>
+    <div>
+        <h2>Opname</h2>
+        <p>Daftar produk yang ditambahkan dari input Data Expired.</p>
+    </div>
+</div>
+
+<section class="opname-control-card" aria-label="Kontrol data opname">
+    <div class="opname-top-controls">
+        <div class="opname-rack-field" id="opnameRackField">
+            <input
+                aria-label="Filter rak"
+                aria-expanded="false"
+                aria-haspopup="listbox"
+                autocomplete="off"
+                id="opnameRackInput"
+                placeholder="T001"
+                type="text">
+            <div
+                aria-label="Daftar rak"
+                class="opname-rack-list"
+                hidden
+                id="opnameRackList"
+                role="listbox"></div>
+        </div>
+        <label class="opname-toggle-control" for="opnameHiddenCopy">
+            <span>Hidden Copy</span>
+            <span class="opname-switch">
+                <input checked id="opnameHiddenCopy" type="checkbox">
+                <span class="opname-slider" aria-hidden="true"></span>
+            </span>
+        </label>
+    </div>
+
+    <div class="opname-search-row">
+        <div class="opname-search-wrap">
+            <input
+                aria-label="Cari barcode atau nama produk"
+                autocomplete="off"
+                id="opnameSearch"
+                placeholder="🔎 Cari barcode / nama produk..."
+                type="search">
+        </div>
+        <button
+            aria-label="Scan barcode"
+            class="opname-scan-button"
+            id="opnameScanButton"
+            type="button">
+            <span class="opname-scan-icon" aria-hidden="true">
+                <span></span><span></span><span></span><span></span>
+            </span>
+            <span>Scan</span>
+        </button>
+    </div>
+
+    <div aria-live="polite" class="opname-item-info" id="opnameItemInfo">
+        Showing 0 of 0 item
+    </div>
+</section>
+
+<section aria-label="Produk tersimpan di Opname" class="opname-saved-section" id="opnameSavedSection">
+    <div class="opname-saved-heading">
+        <h3>Data Opname</h3>
+        <span id="opnameSavedCount">0</span>
+    </div>
+    <div aria-live="polite" class="opname-saved-results" id="opnameSavedResults"></div>
+</section>
+
+<div
+    aria-hidden="true"
+    class="opname-confirm-overlay"
+    hidden
+    id="opnameConfirmModal">
+    <section
+        aria-labelledby="opnameConfirmTitle"
+        aria-modal="true"
+        class="opname-confirm-dialog"
+        role="dialog">
+        <h3 id="opnameConfirmTitle">Hapus semua data Opname?</h3>
+        <p>Semua kartu produk yang sudah disimpan akan dihapus.</p>
+        <div class="opname-confirm-actions">
+            <button class="opname-cancel-button" id="opnameCancelClear" type="button">Batal</button>
+            <button class="opname-delete-button" id="opnameConfirmClear" type="button">Ya, hapus</button>
+        </div>
+    </section>
+</div>
+
+<div aria-live="polite" class="opname-toast" hidden id="opnameToast" role="status"></div>
+<div aria-live="polite" class="opname-undo-toast" hidden id="opnameUndoToast" role="status">
+    <span id="opnameUndoMessage">Produk dihapus.</span>
+    <button id="opnameUndoAction" type="button">URUNGKAN</button>
+</div>
+
+<div aria-hidden="true" class="opname-scanner-overlay" hidden id="opnameScannerArea">
+    <section aria-label="Pemindai barcode" aria-modal="true" class="opname-scanner-card" role="dialog">
+        <div id="opnameReader"></div>
+        <button aria-label="Aktifkan senter" class="opname-torch-button" id="opnameTorchButton" type="button"></button>
+    </section>
+</div>
