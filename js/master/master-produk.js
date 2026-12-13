@@ -384,8 +384,9 @@ async function handleProductUpload(file) {
         typeof XLSX === "undefined"
     ) {
 
-        alert(
-            "Library Excel belum berhasil dimuat."
+        await window.showAppAlert(
+            "Library Excel belum berhasil dimuat.",
+            { title: "Tidak Berhasil", type: "warning" }
         );
 
         return;
@@ -427,8 +428,9 @@ async function handleProductUpload(file) {
             !rows.length
         ) {
 
-            alert(
-                "File tidak berisi data."
+            await window.showAppAlert(
+                "File tidak berisi data.",
+                { title: "Tidak Berhasil", type: "warning" }
             );
 
             hideProductLoading();
@@ -518,8 +520,9 @@ async function handleProductUpload(file) {
             !products.length
         ) {
 
-            alert(
-                "Kolom Kode tidak ditemukan atau kosong."
+            await window.showAppAlert(
+                "Kolom Kode tidak ditemukan atau kosong.",
+                { title: "Periksa File", type: "warning" }
             );
 
             hideProductLoading();
@@ -535,10 +538,6 @@ async function handleProductUpload(file) {
       // Perbarui cache dengan data terbaru
      productCache =
        products.slice();
-
-        if (typeof window.invalidateExpiredLookups === "function") {
-            window.invalidateExpiredLookups();
-        }
 
         currentProductPage = 1;
         currentProductSearch = "";
@@ -573,9 +572,9 @@ setTimeout(function() {
             error
         );
 
-        alert(
-            "Gagal membaca file Excel.\n\n" +
-            error.message
+        await window.showAppAlert(
+            "Gagal membaca file Excel.\n\n" + error.message,
+            { title: "Tidak Berhasil", type: "warning" }
         );
 
     }
@@ -1188,18 +1187,23 @@ function bindMasterProdukEvents() {
 
                 if (!total) {
 
-                    alert(
-                        "Belum ada data Master Produk."
+                    await window.showAppAlert(
+                        "Belum ada data Master Produk.",
+                        { title: "Informasi", type: "info" }
                     );
 
                     return;
 
                 }
 
-                const yakin =
-                    confirm(
-                        `Hapus ${total.toLocaleString("id-ID")} data Master Produk?`
-                    );
+                const yakin = await window.showAppConfirm(
+                    `Hapus ${total.toLocaleString("id-ID")} data Master Produk?`,
+                    {
+                        title: "Hapus Master Produk",
+                        confirmText: "Hapus",
+                        destructive: true
+                    }
+                );
 
                 if (!yakin) {
 
@@ -1241,8 +1245,13 @@ function bindMasterProdukEvents() {
 
                         renderProducts();
 
-                        alert(
-                            "Data Master Produk berhasil dihapus."
+                        window.showAppAlert(
+                            "Data Master Produk berhasil dihapus.",
+                            {
+                                title: "Berhasil",
+                                type: "success",
+                                autoCloseMs: 2200
+                            }
                         );
 
              };

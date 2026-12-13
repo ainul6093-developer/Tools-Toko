@@ -268,9 +268,6 @@
                 state.rows = rows;
                 state.page = 1;
                 render(cfg);
-                if (typeof window.invalidateExpiredLookups === "function") {
-                    window.invalidateExpiredLookups();
-                }
                 setStatus(
                     cfg,
                     `${rows.length.toLocaleString("id-ID")} barang berhasil dimuat.`,
