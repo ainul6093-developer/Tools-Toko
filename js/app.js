@@ -24,11 +24,358 @@ const pages =
 
 const mainContent = document.getElementById("mainContent");
 
+
+/* =========================================
+   GLOBAL INPUT EXPERIENCE
+   Berlaku juga untuk kolom di halaman yang dimuat dinamis.
+========================================= */
+
+(function setupGlobalInputExperience() {
+    "use strict";
+
+    const TEXT_FIELD_SELECTOR = [
+        [
+            "input:not([type='checkbox'])",
+            ":not([type='radio'])",
+            ":not([type='button'])",
+            ":not([type='submit'])",
+            ":not([type='reset'])",
+            ":not([type='file'])",
+            ":not([type='hidden'])",
+            ":not([type='range'])",
+            ":not([type='color'])"
+        ].join(""),
+        "textarea"
+    ].join(", ");
+
+    const CARET_HIDDEN_CLASS = "global-input-caret-hidden";
+    const selectionTimers = new WeakMap();
+
+    function normalizeNumericInput(field) {
+        if (!(field instanceof HTMLInputElement) || field.type !== "number") {
+            return;
+        }
+
+        // Tipe text mendukung seleksi teks di HP, inputMode tetap membuka keypad angka.
+        field.type = "text";
+        field.inputMode = "numeric";
+        field.dataset.globalNumericInput = "true";
+    }
+
+    function isEditableTextField(element) {
+        if (!(element instanceof HTMLElement)) return false;
+        if (element.hasAttribute("data-global-input-exempt")) return false;
+
+        normalizeNumericInput(element);
+
+        if (!element.matches(TEXT_FIELD_SELECTOR)) return false;
+        if (element.disabled || element.readOnly) return false;
+
+        return true;
+    }
+
+    function cancelSelectionTimer(field) {
+        const timer = selectionTimers.get(field);
+        if (timer !== undefined) {
+            clearTimeout(timer);
+            selectionTimers.delete(field);
+        }
+    }
+
+    function selectAllText(field) {
+        if (!field || !field.isConnected) return;
+
+        try {
+            if (typeof field.select === "function") {
+                field.select();
+                return;
+            }
+
+            if (typeof field.setSelectionRange === "function") {
+                field.setSelectionRange(0, String(field.value || "").length);
+            }
+        } catch (error) {
+            // Beberapa tipe kolom tidak mendukung seleksi teks.
+        }
+    }
+
+    // Ketukan pertama memilih seluruh isi dan menyembunyikan garis kursor.
+    document.addEventListener("focusin", function (event) {
+        const field = event.target;
+        if (!isEditableTextField(field)) return;
+
+        cancelSelectionTimer(field);
+        field.classList.add(CARET_HIDDEN_CLASS);
+
+        requestAnimationFrame(function () {
+            if (document.activeElement === field) {
+                selectAllText(field);
+            }
+        });
+    }, true);
+
+    // Ketukan berikutnya pada kolom aktif mengembalikan kursor normal.
+    document.addEventListener("pointerdown", function (event) {
+        if (!(event.target instanceof Element)) return;
+
+        const field = event.target.closest(TEXT_FIELD_SELECTOR);
+        if (!isEditableTextField(field)) return;
+
+        if (document.activeElement === field) {
+            cancelSelectionTimer(field);
+            field.classList.remove(CARET_HIDDEN_CLASS);
+        }
+    }, true);
+
+    // Setelah berhenti mengetik 3 detik, seluruh teks terpilih otomatis.
+    document.addEventListener("input", function (event) {
+        const field = event.target;
+        if (!isEditableTextField(field)) return;
+
+        field.classList.remove(CARET_HIDDEN_CLASS);
+        cancelSelectionTimer(field);
+
+        const timer = window.setTimeout(function () {
+            selectionTimers.delete(field);
+
+            if (
+                document.activeElement !== field ||
+                !String(field.value || "").length
+            ) {
+                return;
+            }
+
+            selectAllText(field);
+            field.classList.add(CARET_HIDDEN_CLASS);
+        }, 3000);
+
+        selectionTimers.set(field, timer);
+    }, true);
+
+    document.addEventListener("focusout", function (event) {
+        const field = event.target;
+        if (!isEditableTextField(field)) return;
+
+        cancelSelectionTimer(field);
+        field.classList.remove(CARET_HIDDEN_CLASS);
+    }, true);
+})();
+
+
+/* =========================================
+   GLOBAL APP DIALOG
+   Menggantikan alert / confirm bawaan browser.
+========================================= */
+
+const appDialogQueue = [];
+let activeAppDialog = null;
+let appDialogElements = null;
+let appDialogTimer = null;
+
+function getAppDialogElements() {
+    if (appDialogElements) return appDialogElements;
+
+    const backdrop = document.createElement("div");
+    backdrop.className = "app-dialog-backdrop";
+    backdrop.hidden = true;
+    backdrop.setAttribute("aria-hidden", "true");
+    backdrop.innerHTML =
+        '<section class="app-dialog-card" role="dialog" aria-modal="true" ' +
+            'aria-labelledby="appDialogTitle" aria-describedby="appDialogMessage" tabindex="-1">' +
+            '<div class="app-dialog-icon" id="appDialogIcon" aria-hidden="true"></div>' +
+            '<h2 class="app-dialog-title" id="appDialogTitle"></h2>' +
+            '<p class="app-dialog-message" id="appDialogMessage"></p>' +
+            '<div class="app-dialog-actions" id="appDialogActions"></div>' +
+        '</section>';
+    document.body.appendChild(backdrop);
+
+    appDialogElements = {
+        backdrop,
+        card: backdrop.querySelector(".app-dialog-card"),
+        icon: backdrop.querySelector("#appDialogIcon"),
+        title: backdrop.querySelector("#appDialogTitle"),
+        message: backdrop.querySelector("#appDialogMessage"),
+        actions: backdrop.querySelector("#appDialogActions")
+    };
+
+    backdrop.addEventListener("click", event => {
+        if (event.target !== backdrop || !activeAppDialog) return;
+        if (activeAppDialog.closeOnBackdrop === false) return;
+        closeAppDialog(activeAppDialog.confirm ? false : true);
+    });
+
+    return appDialogElements;
+}
+
+function createAppDialogIcon(type) {
+    if (type === "success") {
+        return '<svg viewBox="0 0 64 64" focusable="false">' +
+            '<circle cx="32" cy="32" r="25" fill="#dcfce7"/>' +
+            '<path d="m19 32 8.5 8.5L46 22" fill="none" stroke="#15803d" ' +
+            'stroke-linecap="round" stroke-linejoin="round" stroke-width="5"/>' +
+            '</svg>';
+    }
+
+    if (type === "info") {
+        return '<svg viewBox="0 0 64 64" focusable="false">' +
+            '<circle cx="32" cy="32" r="25" fill="#dbeafe"/>' +
+            '<path d="M32 28v16" stroke="#1d4ed8" stroke-linecap="round" stroke-width="5"/>' +
+            '<circle cx="32" cy="19" r="3" fill="#1d4ed8"/>' +
+            '</svg>';
+    }
+
+    return '<svg viewBox="0 0 64 64" focusable="false">' +
+        '<path d="M27.4 7.8a5.3 5.3 0 0 1 9.2 0l22 39.1a5.3 5.3 0 0 1-4.6 7.9H10a5.3 5.3 0 0 1-4.6-7.9l22-39.1Z" ' +
+            'fill="#facc15" stroke="#f59e0b" stroke-width="1.5"/>' +
+        '<path d="M31.9 18.5v20.2" stroke="#1f2937" stroke-linecap="round" stroke-width="5.5"/>' +
+        '<circle cx="31.9" cy="46.2" r="3.1" fill="#1f2937"/>' +
+        '</svg>';
+}
+
+function renderAppDialogMessage(dialog) {
+    const message = appDialogElements.message;
+    message.textContent = "";
+    message.classList.toggle("is-strong", dialog.messageStrong === true);
+
+    if (Array.isArray(dialog.messageParts)) {
+        dialog.messageParts.forEach(part => {
+            const node = part.strong
+                ? document.createElement("strong")
+                : document.createTextNode(String(part.text ?? ""));
+            if (part.strong) node.textContent = String(part.text ?? "");
+            message.appendChild(node);
+        });
+    } else {
+        message.textContent = String(dialog.message ?? "");
+    }
+}
+
+function showNextAppDialog() {
+    if (activeAppDialog || !appDialogQueue.length) return;
+
+    const dialog = appDialogQueue.shift();
+    const ui = getAppDialogElements();
+    activeAppDialog = dialog;
+    ui.icon.innerHTML = createAppDialogIcon(dialog.type);
+    ui.icon.className = "app-dialog-icon is-" + dialog.type;
+    ui.title.textContent = dialog.title || "";
+    ui.title.hidden = !dialog.title;
+    renderAppDialogMessage(dialog);
+    ui.actions.innerHTML = "";
+
+    if (dialog.confirm) {
+        const cancel = document.createElement("button");
+        cancel.type = "button";
+        cancel.className = "app-dialog-button app-dialog-secondary";
+        cancel.textContent = dialog.cancelText || "Batal";
+        cancel.addEventListener("click", () => closeAppDialog(false));
+        ui.actions.appendChild(cancel);
+    }
+
+    if (dialog.showButton !== false || dialog.confirm) {
+        const primary = document.createElement("button");
+        primary.type = "button";
+        primary.className = "app-dialog-button app-dialog-primary";
+        if (dialog.destructive) primary.classList.add("is-danger");
+        primary.textContent = dialog.confirm
+            ? (dialog.confirmText || "Lanjut")
+            : (dialog.buttonText || "Oke");
+        primary.addEventListener("click", () => closeAppDialog(true));
+        ui.actions.appendChild(primary);
+    }
+
+    ui.backdrop.hidden = false;
+    ui.backdrop.setAttribute("aria-hidden", "false");
+    document.body.classList.add("app-dialog-open");
+
+    if (appDialogTimer !== null) {
+        clearTimeout(appDialogTimer);
+        appDialogTimer = null;
+    }
+    if (Number(dialog.autoCloseMs) > 0) {
+        appDialogTimer = window.setTimeout(
+            () => closeAppDialog(true),
+            Number(dialog.autoCloseMs)
+        );
+    }
+
+    const focusTarget = ui.actions.querySelector(".app-dialog-primary") || ui.card;
+    window.requestAnimationFrame(() => focusTarget.focus?.());
+}
+
+function closeAppDialog(result) {
+    if (!activeAppDialog) return;
+
+    const dialog = activeAppDialog;
+    activeAppDialog = null;
+    if (appDialogTimer !== null) {
+        clearTimeout(appDialogTimer);
+        appDialogTimer = null;
+    }
+
+    const ui = getAppDialogElements();
+    ui.backdrop.hidden = true;
+    ui.backdrop.setAttribute("aria-hidden", "true");
+    document.body.classList.remove("app-dialog-open");
+    dialog.resolve(Boolean(result));
+    Promise.resolve().then(showNextAppDialog);
+}
+
+function showGlobalPopup(options = {}) {
+    return new Promise(resolve => {
+        appDialogQueue.push({
+            title: options.title || "",
+            message: options.message || "",
+            messageParts: options.messageParts,
+            messageStrong: options.messageStrong === true,
+            type: options.type || "info",
+            confirm: options.confirm === true,
+            confirmText: options.confirmText || "Lanjut",
+            cancelText: options.cancelText || "Batal",
+            buttonText: options.buttonText || "Oke",
+            showButton: options.showButton !== false,
+            closeOnBackdrop: options.closeOnBackdrop !== false,
+            autoCloseMs: Number(options.autoCloseMs) || 0,
+            destructive: options.destructive === true,
+            resolve
+        });
+        showNextAppDialog();
+    });
+}
+
+window.showGlobalPopup = showGlobalPopup;
+window.showAppAlert = (message, options = {}) => showGlobalPopup({
+    ...options,
+    message,
+    confirm: false,
+    type: options.type || "info"
+});
+window.showAppConfirm = (message, options = {}) => showGlobalPopup({
+    ...options,
+    message,
+    confirm: true,
+    type: options.type || "warning",
+    showButton: true
+});
+
+document.addEventListener("keydown", event => {
+    if (!activeAppDialog) return;
+    if (event.key === "Escape") {
+        event.preventDefault();
+        closeAppDialog(activeAppDialog.confirm ? false : true);
+    }
+    if (event.key === "Enter" && !activeAppDialog.confirm) {
+        event.preventDefault();
+        closeAppDialog(true);
+    }
+});
+
 const pageFragments = new Map([
     ["master-data", "html/master/master-produk.html?v=16"],
     ["stok-toko", "html/master/stok-toko.html?v=2"],
     ["stok-gudang", "html/master/stok-gudang.html?v=2"],
-    ["data-expired", "html/laporan/data-expired.html?v=38"]
+    ["data-expired", "html/laporan/data-expired.html?v=49"],
+    ["opname", "html/opname.html?v=1"]
 ]);
 const loadedPageFragments = new Set();
 const pageLoadPromises = new Map();
@@ -36,10 +383,11 @@ const pageLoadPromises = new Map();
 // CSS halaman dinamis dimuat sebelum fragmen HTML ditampilkan.
 // Setiap halaman stok memiliki stylesheet mandiri dan tidak berbagi file CSS.
 const pageStylesheets = new Map([
-    ["master-data", "css/master/master-produk.css?v=17"],
-    ["stok-toko", "css/master/stok-toko.css?v=19"],
-    ["stok-gudang", "css/master/stok-gudang.css?v=19"],
-    ["data-expired", "css/laporan/data-expired.css?v=48"]
+    ["master-data", "css/master/master-produk.css?v=18"],
+    ["stok-toko", "css/master/stok-toko.css?v=20"],
+    ["stok-gudang", "css/master/stok-gudang.css?v=20"],
+    ["data-expired", "css/laporan/data-expired.css?v=67"],
+    ["opname", "css/opname.css?v=1"]
 ]);
 const pageStylesheetPromises = new Map();
 
@@ -343,6 +691,10 @@ async function showPage(pageName) {
     // Data Expired is initialized only after its HTML fragment has been inserted.
     if (pageName === "data-expired" && typeof window.initExpiredPage === "function") {
         await window.initExpiredPage();
+    }
+
+    if (pageName === "opname" && typeof window.initOpnamePage === "function") {
+        await window.initOpnamePage();
     }
 
     if (pageName === "stok-toko" && typeof window.initStokTokoPage === "function") {
@@ -760,13 +1112,24 @@ getSettings();
         if (branchNameInput) branchNameInput.value = cabang.nama || "";
     }
 
-    function resetSettings(page) {
-        const yakin = confirm("Yakin ingin mereset semua pengaturan aplikasi?");
+    async function resetSettings(page) {
+        const yakin = await window.showAppConfirm(
+            "Yakin ingin mereset semua pengaturan aplikasi?",
+            {
+                title: "Reset Pengaturan",
+                confirmText: "Reset",
+                destructive: true
+            }
+        );
         if (!yakin) return;
 
         saveSettings(createDefaultSettings());
         loadBranchSetting(page);
-        alert("Pengaturan berhasil direset.");
+        window.showAppAlert("Pengaturan berhasil direset.", {
+            title: "Berhasil",
+            type: "success",
+            autoCloseMs: 2200
+        });
     }
 
     function bindOnce(element, eventName, handler, marker) {
@@ -791,12 +1154,19 @@ getSettings();
             const nama = branchNameInput ? branchNameInput.value.trim() : "";
 
             if (!id || !nama) {
-                alert("ID Cabang dan Nama Cabang harus diisi.");
+                window.showAppAlert("ID Cabang dan Nama Cabang harus diisi.", {
+                    title: "Periksa Data",
+                    type: "warning"
+                });
                 return;
             }
 
             setCabangAktif(id, nama);
-            alert("Data cabang berhasil disimpan.");
+            window.showAppAlert("Data cabang berhasil disimpan.", {
+                title: "Berhasil",
+                type: "success",
+                autoCloseMs: 2200
+            });
         }, "branchHandlerBound");
 
         bindOnce(resetSettingsButton, "click", function () {
