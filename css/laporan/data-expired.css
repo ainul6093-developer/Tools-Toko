@@ -197,18 +197,13 @@
 }
 
 .expired-registration-indicator.is-registered {
-    border-radius: 50%;
-    background: #4caf50;
-    color: #ffffff;
+    background: transparent;
 }
 
-.expired-registration-indicator.is-registered::before {
-    width: 7px;
-    height: 4px;
-    border-left: 2px solid currentColor;
-    border-bottom: 2px solid currentColor;
-    content: "";
-    transform: translateY(-1px) rotate(-45deg);
+.expired-registration-indicator.is-registered svg {
+    display: block;
+    width: 100%;
+    height: 100%;
 }
 
 .expired-registration-indicator.is-not-registered {
@@ -256,26 +251,55 @@
 
 .expired-status-needed {
     color: #ffffff;
-    background: #b91c1c;
+    background: #fc0202;
 }
 
 .expired-status-safe {
-    color: #166534;
-    background: #dcfce7;
+    color: #ffffff;
+    background: #00a000;
 }
 
 .expired-status-approaching {
-    color: #9a3412;
-    background: #ffedd5;
-    border: 1px solid #fdba74;
+    color: #ffffff;
+    background: #fd8300;
 }
 
 .expired-status-executed {
-    color: #854d0e;
-    background: #fef3c7;
-    border: 1px solid #fcd34d;
+    color: #111827;
+    background: #fee503;
 }
 
+
+.expired-status-stack {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+}
+
+.expired-status-recent-action {
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1.25;
+    text-align: center;
+    white-space: nowrap;
+}
+
+.expired-status-recent-action.is-executed {
+    color: #dc2626;
+}
+
+.expired-status-recent-action.is-edited {
+    color: #2563eb;
+}
+
+.expired-status-recent-action.is-updated {
+    color: #000000;
+    -webkit-text-stroke: 1.2px #fee503;
+    paint-order: stroke fill;
+}
 
 .expired-status-cell {
     cursor: pointer;
@@ -294,6 +318,48 @@
     align-items: center;
     justify-content: center;
     gap: 6px;
+}
+
+.expired-draft-source-label {
+    display: inline-block;
+    margin-top: 3px;
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1.2;
+}
+
+.expired-draft-source-label.is-current {
+    color: #dc2626;
+}
+
+.expired-draft-source-label.is-new {
+    color: #16a34a;
+}
+
+.expired-draft-current-add-button {
+    display: inline-flex;
+    min-height: 30px;
+    align-items: center;
+    justify-content: center;
+    padding: 5px 10px;
+    border: 1px solid #2563eb;
+    border-radius: 7px;
+    background: #2563eb;
+    color: #ffffff;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.2;
+    cursor: pointer;
+}
+
+.expired-draft-current-add-button:hover {
+    border-color: #1d4ed8;
+    background: #1d4ed8;
+}
+
+.expired-draft-row-current {
+    background: #fffafa;
 }
 
 .expired-add-date-button {
@@ -349,45 +415,57 @@
     justify-content: center;
     min-height: 30px;
     padding: 6px 10px;
-    border: 1px solid #bfdbfe;
+    border: 1px solid #8bc4f7;
     border-radius: 6px;
-    background: #eff6ff;
-    color: #1d4ed8;
+    background: #d7eafd;
+    color: #075bd2;
     font: inherit;
     font-size: 12px;
-    font-weight: 600;
+    font-weight: 700;
     cursor: pointer;
     transition: background 0.15s ease, border-color 0.15s ease;
 }
 
 .expired-edit-button:hover {
-    border-color: #93c5fd;
-    background: #dbeafe;
+    border-color: #60a5fa;
+    background: #c4e0fb;
 }
 
 .expired-edit-button.expired-row-execute-button {
-    border-color: #fca5a5;
-    background: #ffffff;
-    color: #dc2626;
+    border-color: #f15a70;
+    background: #ffedf2;
+    color: #ed1729;
 }
 
 .expired-edit-button.expired-row-execute-button:hover {
-    border-color: #f87171;
-    background: #fef2f2;
-    color: #b91c1c;
+    border-color: #e83c55;
+    background: #ffe1e8;
+    color: #d90e23;
 }
 
 .expired-edit-button-execution {
-    border-color: #fbbf24;
+    border-color: #f1ce28;
     border-radius: 6px;
-    background: #ffffff;
-    color: #92400e;
+    background: #fef7ca;
+    color: #a45a00;
 }
 
 .expired-edit-button-execution:hover {
-    border-color: #f59e0b;
-    background: #fffbeb;
-    color: #78350f;
+    border-color: #e7bb16;
+    background: #fff0a8;
+    color: #8f4b00;
+}
+
+.expired-edit-button-update {
+    border-color: #e6c900;
+    background: #fee503;
+    color: #292400;
+}
+
+.expired-edit-button-update:hover {
+    border-color: #d9bd00;
+    background: #f8dc00;
+    color: #292400;
 }
 
 .expired-more-link {
@@ -706,6 +784,12 @@
     text-transform: uppercase;
 }
 
+.expired-opname-control {
+    display: flex;
+    min-height: 40px;
+    align-items: center;
+}
+
 .expired-opname-switch {
     position: relative;
     display: inline-block;
@@ -829,10 +913,72 @@
 }
 
 .expired-product-searchline {
+    --expired-scan-width: 0px;
+    --expired-search-gap: 0px;
+    position: relative;
     display: flex;
     align-items: stretch;
-    gap: 10px;
+    gap: var(--expired-search-gap);
     width: 100%;
+}
+
+.expired-scan-control {
+    position: relative;
+    display: flex;
+    flex: 0 0 var(--expired-scan-width);
+}
+
+.expired-input-warning-shared {
+    position: absolute;
+    top: calc(100% + 7px);
+    left: 0;
+    z-index: 100;
+    display: flex;
+    width: 100%;
+    justify-content: center;
+    pointer-events: none;
+}
+
+.expired-input-warning-text {
+    display: block;
+    width: 100%;
+    padding: 8px 10px;
+    border-top: 4px solid #e11d48;
+    border-radius: 2px;
+    background: #111827;
+    box-shadow: 0 5px 14px rgba(15, 23, 42, 0.2);
+    color: #ffffff;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.35;
+    text-align: center;
+    white-space: nowrap;
+}
+
+.expired-input-warning-arrow {
+    position: absolute;
+    top: -9px;
+    width: 0;
+    height: 0;
+    border-right: 9px solid transparent;
+    border-bottom: 9px solid #e11d48;
+    border-left: 9px solid transparent;
+}
+
+.expired-input-warning-arrow-search {
+    left: calc((100% - var(--expired-scan-width) - var(--expired-search-gap)) / 2 - 9px);
+}
+
+.expired-input-warning-arrow-scan {
+    right: calc(var(--expired-scan-width) / 2 - 9px);
+}
+
+.expired-input-warning[hidden] {
+    display: none !important;
+}
+
+.expired-input-warning.is-blinking .expired-input-warning-text {
+    animation: expired-filter-warning-blink 0.5s ease-in-out 3;
 }
 
 .expired-autocomplete-wrap {
@@ -920,7 +1066,9 @@
 }
 
 .expired-scan-button {
-    flex: 0 0 100px;
+    flex: 0 0 var(--expired-scan-width, 100px);
+    width: 100%;
+    box-sizing: border-box;
     min-height: 48px;
     padding: 0 14px;
     align-items: center;
@@ -1046,6 +1194,102 @@
 
 .expired-lookup-result[hidden] {
     display: none;
+}
+
+.mk-lookup-product-card {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
+    column-gap: 10px;
+    overflow: hidden;
+    border: 2px solid #258552;
+    border-radius: 12px;
+    padding-top: 10px;
+    padding-bottom: 20px;
+    box-shadow:
+        0 2px 8px rgba(0, 0, 0, .07),
+        0 0 0 1px rgba(37, 133, 82, .08);
+}
+
+.mk-lookup-product-card > .expired-lookup-result-top {
+    grid-column: 1 / -1;
+}
+
+.mk-lookup-product-card > .expired-lookup-result-name {
+    grid-column: 1;
+    min-width: 0;
+}
+
+.mk-lookup-product-card > .expired-lookup-result-stock {
+    grid-column: 2;
+    align-self: baseline;
+    padding: 0 2px 1px 0;
+    white-space: nowrap;
+    text-align: right;
+}
+
+.mk-lookup-product-card::before,
+.mk-lookup-product-card::after {
+    position: absolute;
+    right: 0;
+    left: 0;
+    height: 8px;
+    background: linear-gradient(
+        90deg,
+        #176b3d 0%,
+        #279653 25%,
+        #75d795 50%,
+        #279653 75%,
+        #176b3d 100%
+    );
+    background-size: 200% 100%;
+    content: "";
+    pointer-events: none;
+    animation: mkLookupWave 2.2s linear infinite;
+}
+
+.mk-lookup-product-card::before {
+    top: 0;
+    clip-path: polygon(
+        0 16%, 7% 48%, 14% 10%, 22% 52%, 30% 14%,
+        38% 46%, 46% 8%, 54% 50%, 62% 12%,
+        70% 48%, 78% 9%, 86% 51%, 94% 14%, 100% 44%,
+        100% 0, 0 0
+    );
+}
+
+.mk-lookup-product-card::after {
+    bottom: 0;
+    clip-path: polygon(
+        0 42%, 7% 12%, 14% 48%, 22% 8%, 30% 45%,
+        38% 14%, 46% 52%, 54% 10%, 62% 46%,
+        70% 12%, 78% 50%, 86% 9%, 94% 44%, 100% 16%,
+        100% 100%, 0 100%
+    );
+}
+
+@keyframes mkLookupWave {
+    0% {
+        background-position: 100% 50%;
+        transform: translateX(-2%) scaleY(.9);
+    }
+
+    50% {
+        transform: translateX(0) scaleY(1.15);
+    }
+
+    100% {
+        background-position: -100% 50%;
+        transform: translateX(2%) scaleY(.9);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .mk-lookup-product-card::before,
+    .mk-lookup-product-card::after {
+        animation: none;
+    }
 }
 
 .expired-lookup-result-top {
@@ -1395,10 +1639,7 @@
 
 .expired-execution-modal .expired-lookup-result {
     margin-top: 0;
-    padding: 10px 12px 9px;
-    border: 1px solid #e2e8f0;
-    border-radius: 7px;
-    box-shadow: 0 3px 9px rgba(15, 23, 42, 0.08);
+    padding: 10px 12px 20px;
 }
 
 .expired-execution-modal .expired-lookup-result-top {
@@ -1913,7 +2154,8 @@
     }
 
     .expired-product-searchline {
-        gap: 7px;
+        --expired-scan-width: 78px;
+        --expired-search-gap: 7px;
     }
 
     .expired-autocomplete-wrap input {
@@ -1926,7 +2168,7 @@
     }
 
     .expired-scan-button {
-        flex-basis: 78px;
+        flex-basis: var(--expired-scan-width);
         min-height: 46px;
         padding: 0 8px;
         border-radius: 8px;
@@ -2051,21 +2293,6 @@
     }
 }
 
-.expired-draft-row-update {
-    background: #f8fbff;
-}
-
-.expired-draft-update-label {
-    display: inline-block;
-    margin-top: 3px;
-    padding: 2px 6px;
-    border-radius: 4px;
-    background: #eff6ff;
-    color: #1d4ed8;
-    font-size: 10px;
-    font-weight: 700;
-}
-
 /*=========================================
    DATA EXPIRED - RINGKASAN, FILTER, DAN PAGINATION
 =========================================*/
@@ -2121,27 +2348,42 @@
 }
 
 .expired-summary-needed {
-    border-left-color: #dc2626;
+    border-color: #fc0202;
+    border-left-color: #fc0202;
+    background: #fc0202;
+    color: #ffffff;
 }
 
+.expired-summary-needed span,
+.expired-summary-needed small,
 .expired-summary-needed strong {
-    color: #dc2626;
+    color: #ffffff;
 }
 
 .expired-summary-approaching {
-    border-left-color: #f97316;
+    border-color: #fd8300;
+    border-left-color: #fd8300;
+    background: #fd8300;
+    color: #ffffff;
 }
 
+.expired-summary-approaching span,
+.expired-summary-approaching small,
 .expired-summary-approaching strong {
-    color: #ea580c;
+    color: #ffffff;
 }
 
 .expired-summary-executed {
-    border-left-color: #d97706;
+    border-color: #fee503;
+    border-left-color: #fee503;
+    background: #fee503;
+    color: #111827;
 }
 
+.expired-summary-executed span,
+.expired-summary-executed small,
 .expired-summary-executed strong {
-    color: #d97706;
+    color: #111827;
 }
 
 .expired-status-filter-wrap {
@@ -2395,7 +2637,7 @@
     opacity: 1;
 }
 
-.expired-status-filter-warning.is-blinking {
+.expired-status-filter-warning.is-blinking .expired-status-filter-warning-text {
     animation: expired-filter-warning-blink 0.5s ease-in-out 3;
 }
 
@@ -2456,115 +2698,6 @@
    DATA EXPIRED - KONFIRMASI EKSEKUSI
 =========================================*/
 
-.expired-inline-execution {
-    position: fixed;
-    z-index: 1200;
-    inset: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 18px;
-    background: rgba(15, 23, 42, 0.48);
-    backdrop-filter: blur(2px);
-}
-
-.expired-inline-execution[hidden] {
-    display: none;
-}
-
-.expired-inline-confirm-card {
-    width: min(390px, 100%);
-    padding: 23px 22px 20px;
-    border: 1px solid #e2e8f0;
-    border-radius: 14px;
-    background: #ffffff;
-    box-shadow: 0 18px 55px rgba(15, 23, 42, 0.24);
-    text-align: center;
-}
-
-.expired-inline-confirm-icon {
-    display: flex;
-    width: 64px;
-    height: 64px;
-    align-items: center;
-    justify-content: center;
-    margin: 0 auto 12px;
-}
-
-.expired-inline-confirm-icon svg {
-    display: block;
-    width: 64px;
-    height: 64px;
-}
-
-.expired-inline-confirm-card h3 {
-    margin: 0 0 8px;
-    color: #1e293b;
-    font-size: 17px;
-    font-weight: 750;
-}
-
-.expired-inline-confirm-card p {
-    margin: 0;
-    color: #64748b;
-    font-size: 13px;
-    line-height: 1.5;
-    overflow-wrap: anywhere;
-}
-
-.expired-inline-confirm-card .expired-inline-execution-stock {
-    margin-top: 7px;
-    color: #334155;
-    font-size: 13px;
-    font-weight: 700;
-}
-
-.expired-inline-execution-actions {
-    display: flex;
-    justify-content: center;
-    gap: 9px;
-    margin-top: 20px;
-}
-
-.expired-inline-cancel-button,
-.expired-inline-confirm-button {
-    min-width: 94px;
-    min-height: 38px;
-    padding: 8px 14px;
-    border: 1px solid transparent;
-    border-radius: 7px;
-    font: inherit;
-    font-size: 13px;
-    font-weight: 650;
-    cursor: pointer;
-}
-
-.expired-inline-cancel-button {
-    border-color: #cbd5e1;
-    background: #ffffff;
-    color: #475569;
-}
-
-.expired-inline-cancel-button:hover {
-    background: #f1f5f9;
-}
-
-.expired-inline-confirm-button {
-    border-color: #dc2626;
-    background: #dc2626;
-    color: #ffffff;
-}
-
-.expired-inline-confirm-button:hover:not(:disabled) {
-    border-color: #b91c1c;
-    background: #b91c1c;
-}
-
-.expired-inline-confirm-button:disabled {
-    opacity: 0.65;
-    cursor: wait;
-}
-
 /*=========================================
    DATA EXPIRED - TANGGAL KEDALUWARSA LEWAT
 =========================================*/
@@ -2620,7 +2753,7 @@
 
 .expired-keterangan-overdue {
     color: #ffffff;
-    background: #b91c1c;
+    background: #fc0202;
     animation: expired-overdue-badge-blink 0.72s ease-in-out infinite;
 }
 
