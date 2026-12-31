@@ -366,7 +366,6 @@
     box-shadow: 0 2px 8px rgba(0, 0, 0, .07);
 }
 
-.opname-confirm-overlay,
 .opname-scanner-overlay {
     position: fixed;
     inset: 0;
@@ -378,52 +377,9 @@
     background: rgba(15, 23, 42, .58);
 }
 
-.opname-confirm-overlay[hidden],
 .opname-scanner-overlay[hidden] {
     display: none !important;
 }
-
-.opname-confirm-dialog {
-    width: min(100%, 420px);
-    padding: 20px;
-    border-radius: 16px;
-    background: #ffffff;
-    box-shadow: 0 18px 55px rgba(15, 23, 42, .24);
-}
-
-.opname-confirm-dialog h3 {
-    margin: 0 0 8px;
-    color: #243746;
-    font-size: 18px;
-}
-
-.opname-confirm-dialog p {
-    margin: 0;
-    color: #64748b;
-    font-size: 14px;
-    line-height: 1.5;
-}
-
-.opname-confirm-actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: 9px;
-    margin-top: 18px;
-}
-
-.opname-confirm-actions button {
-    min-height: 40px;
-    padding: 0 15px;
-    border: 0;
-    border-radius: 8px;
-    font: inherit;
-    font-size: 14px;
-    font-weight: 700;
-    cursor: pointer;
-}
-
-.opname-cancel-button { background: #eef2f6; color: #475569; }
-.opname-delete-button { background: #dc2626; color: #ffffff; }
 
 .opname-toast,
 .opname-undo-toast {

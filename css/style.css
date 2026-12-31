@@ -40,23 +40,6 @@ body {
     transform: translateY(-50%);
 }
 
-/* Pencarian utama halaman: setengah lebar pada desktop, penuh pada layar kecil. */
-@media (min-width: 701px) {
-    .master-search,
-    .stock-search-wrap,
-    .expired-search-wrap {
-        width: 50%;
-    }
-}
-
-@media (max-width: 700px) {
-    .master-search,
-    .stock-search-wrap,
-    .expired-search-wrap {
-        width: 100%;
-    }
-}
-
 /*=========================================
    HEADER
 =========================================*/
@@ -939,12 +922,15 @@ body {
 }
 
 .app-dialog-message {
+    max-height: min(45vh, 360px);
     margin: 0 0 20px;
+    overflow-y: auto;
     color: #666666;
     font-size: 14px;
     font-weight: 400;
     line-height: 1.5;
     overflow-wrap: anywhere;
+    white-space: pre-line;
 }
 
 .app-dialog-message.is-strong,
@@ -956,6 +942,18 @@ body {
     display: flex;
     gap: 10px;
     width: 100%;
+}
+
+.app-dialog-actions.is-three-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.app-dialog-actions.is-three-actions .app-dialog-primary {
+    grid-column: 1 / -1;
+    justify-self: center;
+    width: calc(50% - 5px);
+    flex: none;
 }
 
 .app-dialog-button {
@@ -979,6 +977,15 @@ body {
 .app-dialog-primary {
     background: #2563eb;
     color: #ffffff;
+}
+
+.app-dialog-check {
+    background: #dc2626;
+    color: #ffffff;
+}
+
+.app-dialog-check:hover {
+    background: #b91c1c;
 }
 
 .app-dialog-primary.is-danger {
