@@ -77,7 +77,7 @@
                         hidden
                         id="expiredStatusFilterWarning"
                         role="alert">
-                        Pilih opsi 'Semua Data' atau 'Terinput' dulu
+                        <span class="expired-status-filter-warning-text">Pilih opsi lainnya</span>
                     </div>
                 </div>
             </div>
@@ -124,47 +124,6 @@
                 </tbody>
             </table>
         </div>
-
-        <section
-            aria-label="Konfirmasi eksekusi produk"
-            aria-hidden="true"
-            aria-modal="true"
-            class="expired-inline-execution"
-            hidden
-            id="expiredInlineExecution"
-            role="dialog">
-            <div class="expired-inline-confirm-card">
-                <div aria-hidden="true" class="expired-inline-confirm-icon">
-                    <svg viewBox="0 0 64 64" focusable="false">
-                        <path d="M27.4 7.8a5.3 5.3 0 0 1 9.2 0l22 39.1a5.3 5.3 0 0 1-4.6 7.9H10a5.3 5.3 0 0 1-4.6-7.9l22-39.1Z" fill="#facc15" stroke="#f59e0b" stroke-width="1.5"/>
-                        <path d="M31.9 18.5v20.2" stroke="#1f2937" stroke-linecap="round" stroke-width="5.5"/>
-                        <circle cx="31.9" cy="46.2" r="3.1" fill="#1f2937"/>
-                    </svg>
-                </div>
-                <h3>Konfirmasi Eksekusi</h3>
-                <p id="expiredInlineExecutionMessage">
-                    Yakin ingin mengeksekusi produk ini?
-                </p>
-                <p class="expired-inline-execution-stock" id="expiredInlineExecutionStock">
-                    Stok: -
-                </p>
-                <div class="expired-inline-execution-actions">
-                    <button
-                        class="expired-inline-cancel-button"
-                        id="cancelExpiredInlineExecution"
-                        type="button">
-                        Batal
-                    </button>
-                    <button
-                        class="expired-inline-confirm-button"
-                        data-action="execute"
-                        id="confirmExpiredInlineExecution"
-                        type="button">
-                        Eksekusi
-                    </button>
-                </div>
-            </div>
-        </section>
 
         <div
             aria-label="Navigasi halaman data expired"
@@ -250,12 +209,14 @@
                     </label>
                     <label class="expired-field expired-opname-field" id="expiredOpnameField" hidden>
                         <span>Opname</span>
-                        <span class="expired-opname-switch">
-                            <input
-                                aria-label="Masukkan produk ke menu Opname setelah disimpan"
-                                id="expiredOpnameToggle"
-                                type="checkbox">
-                            <span class="expired-opname-slider" aria-hidden="true"></span>
+                        <span class="expired-opname-control">
+                            <span class="expired-opname-switch">
+                                <input
+                                    aria-label="Masukkan produk ke menu Opname setelah disimpan"
+                                    id="expiredOpnameToggle"
+                                    type="checkbox">
+                                <span class="expired-opname-slider" aria-hidden="true"></span>
+                            </span>
                         </span>
                     </label>
                 </div>
@@ -284,29 +245,45 @@
                                 hidden=""
                                 id="expiredAutocomplete"></div>
                         </div>
-                        <button
-                            class="expired-scan-button"
-                            id="scanExpiredBarcode"
-                            type="button"
-                            aria-label="Scan barcode">
-                            <svg
-                                xmlns="http://www.w3.org/2000/svg"
-                                width="22"
-                                height="22"
-                                viewBox="0 0 24 24"
-                                fill="none"
-                                stroke="currentColor"
-                                stroke-width="2"
-                                stroke-linecap="round"
-                                stroke-linejoin="round"
-                                aria-hidden="true">
-                                <path d="M8 3H5a2 2 0 0 0-2 2v3"/>
-                                <path d="M16 3h3a2 2 0 0 1 2 2v3"/>
-                                <path d="M21 16v3a2 2 0 0 1-2 2h-3"/>
-                                <path d="M3 16v3a2 2 0 0 0 2 2h3"/>
-                            </svg>
-                            <span class="expired-scan-label">Scan</span>
-                        </button>
+                        <div class="expired-scan-control">
+                            <button
+                                class="expired-scan-button"
+                                id="scanExpiredBarcode"
+                                type="button"
+                                aria-label="Scan barcode">
+                                <svg
+                                    xmlns="http://www.w3.org/2000/svg"
+                                    width="22"
+                                    height="22"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="2"
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                    aria-hidden="true">
+                                    <path d="M8 3H5a2 2 0 0 0-2 2v3"/>
+                                    <path d="M16 3h3a2 2 0 0 1 2 2v3"/>
+                                    <path d="M21 16v3a2 2 0 0 1-2 2h-3"/>
+                                    <path d="M3 16v3a2 2 0 0 0 2 2h3"/>
+                                </svg>
+                                <span class="expired-scan-label">Scan</span>
+                            </button>
+                        </div>
+                        <div
+                            aria-live="polite"
+                            class="expired-input-warning expired-input-warning-shared"
+                            hidden
+                            id="expiredLookupInputWarning"
+                            role="alert">
+                            <span class="expired-input-warning-text">Diisi atau scan dulu</span>
+                            <span
+                                aria-hidden="true"
+                                class="expired-input-warning-arrow expired-input-warning-arrow-search"></span>
+                            <span
+                                aria-hidden="true"
+                                class="expired-input-warning-arrow expired-input-warning-arrow-scan"></span>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -315,7 +292,7 @@
             </p>
             <div
                 aria-live="polite"
-                class="expired-lookup-result"
+                class="expired-lookup-result mk-lookup-product-card"
                 hidden=""
                 id="expiredLookupResult">
                 <div class="expired-lookup-result-top">
@@ -526,7 +503,7 @@
             </div>
             <div
                 aria-live="polite"
-                class="expired-lookup-result"
+                class="expired-lookup-result mk-lookup-product-card"
                 hidden
                 id="expiredExecutionLookupResult">
                 <div class="expired-lookup-result-top">
