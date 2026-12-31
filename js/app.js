@@ -207,11 +207,14 @@ function getAppDialogElements() {
     return appDialogElements;
 }
 
-function createAppDialogIcon(type) {
+function createAppDialogIcon(type, variant = "default") {
     if (type === "success") {
+        const circleColor = variant === "solid" ? "#16a34a" : "#dcfce7";
+        const checkColor = variant === "solid" ? "#ffffff" : "#15803d";
+
         return '<svg viewBox="0 0 64 64" focusable="false">' +
-            '<circle cx="32" cy="32" r="25" fill="#dcfce7"/>' +
-            '<path d="m19 32 8.5 8.5L46 22" fill="none" stroke="#15803d" ' +
+            `<circle cx="32" cy="32" r="25" fill="${circleColor}"/>` +
+            `<path d="m19 32 8.5 8.5L46 22" fill="none" stroke="${checkColor}" ` +
             'stroke-linecap="round" stroke-linejoin="round" stroke-width="5"/>' +
             '</svg>';
     }
@@ -262,6 +265,7 @@ function showNextAppDialog() {
     ui.title.hidden = !dialog.title;
     renderAppDialogMessage(dialog);
     ui.actions.innerHTML = "";
+    ui.actions.classList.toggle("is-three-actions", Boolean(dialog.checkText));
 
     if (dialog.confirm) {
         const cancel = document.createElement("button");
@@ -270,6 +274,15 @@ function showNextAppDialog() {
         cancel.textContent = dialog.cancelText || "Batal";
         cancel.addEventListener("click", () => closeAppDialog(false));
         ui.actions.appendChild(cancel);
+    }
+
+    if (dialog.checkText) {
+        const check = document.createElement("button");
+        check.type = "button";
+        check.className = "app-dialog-button app-dialog-check";
+        check.textContent = dialog.checkText;
+        check.addEventListener("click", () => closeAppDialog("check"));
+        ui.actions.appendChild(check);
     }
 
     if (dialog.showButton !== false || dialog.confirm) {
@@ -317,7 +330,7 @@ function closeAppDialog(result) {
     ui.backdrop.hidden = true;
     ui.backdrop.setAttribute("aria-hidden", "true");
     document.body.classList.remove("app-dialog-open");
-    dialog.resolve(Boolean(result));
+    dialog.resolve(result === "check" ? "check" : Boolean(result));
     Promise.resolve().then(showNextAppDialog);
 }
 
@@ -332,6 +345,7 @@ function showGlobalPopup(options = {}) {
             confirm: options.confirm === true,
             confirmText: options.confirmText || "Lanjut",
             cancelText: options.cancelText || "Batal",
+            checkText: options.checkText ? String(options.checkText) : "",
             buttonText: options.buttonText || "Oke",
             showButton: options.showButton !== false,
             closeOnBackdrop: options.closeOnBackdrop !== false,
@@ -344,6 +358,7 @@ function showGlobalPopup(options = {}) {
 }
 
 window.showGlobalPopup = showGlobalPopup;
+window.getGlobalPopupIconMarkup = (type, variant) => createAppDialogIcon(type, variant);
 window.showAppAlert = (message, options = {}) => showGlobalPopup({
     ...options,
     message,
@@ -374,8 +389,8 @@ const pageFragments = new Map([
     ["master-data", "html/master/master-produk.html?v=16"],
     ["stok-toko", "html/master/stok-toko.html?v=2"],
     ["stok-gudang", "html/master/stok-gudang.html?v=2"],
-    ["data-expired", "html/laporan/data-expired.html?v=49"],
-    ["opname", "html/opname.html?v=1"]
+    ["data-expired", "html/laporan/data-expired.html?v=56"],
+    ["opname", "html/opname.html?v=2"]
 ]);
 const loadedPageFragments = new Set();
 const pageLoadPromises = new Map();
@@ -383,11 +398,11 @@ const pageLoadPromises = new Map();
 // CSS halaman dinamis dimuat sebelum fragmen HTML ditampilkan.
 // Setiap halaman stok memiliki stylesheet mandiri dan tidak berbagi file CSS.
 const pageStylesheets = new Map([
-    ["master-data", "css/master/master-produk.css?v=18"],
+    ["master-data", "css/master/master-produk.css?v=19"],
     ["stok-toko", "css/master/stok-toko.css?v=20"],
     ["stok-gudang", "css/master/stok-gudang.css?v=20"],
-    ["data-expired", "css/laporan/data-expired.css?v=68"],
-    ["opname", "css/opname.css?v=1"]
+    ["data-expired", "css/laporan/data-expired.css?v=79"],
+    ["opname", "css/opname.css?v=2"]
 ]);
 const pageStylesheetPromises = new Map();
 

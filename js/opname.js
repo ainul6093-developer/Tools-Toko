@@ -403,20 +403,20 @@
         }, 180);
     }
 
-    function openClearConfirm() {
+    async function openClearConfirm() {
         if (!state.products.length) return;
-        const modal = el("opnameConfirmModal");
-        modal.hidden = false;
-        modal.setAttribute("aria-hidden", "false");
-        document.body.classList.add("opname-modal-open");
-    }
 
-    function closeClearConfirm() {
-        const modal = el("opnameConfirmModal");
-        if (!modal) return;
-        modal.hidden = true;
-        modal.setAttribute("aria-hidden", "true");
-        document.body.classList.remove("opname-modal-open");
+        const confirmed = await window.showAppConfirm(
+            "Semua kartu produk yang sudah disimpan akan dihapus.",
+            {
+                title: "Hapus semua data Opname?",
+                confirmText: "Ya, hapus",
+                cancelText: "Batal",
+                destructive: true
+            }
+        );
+
+        if (confirmed) clearAllProducts();
     }
 
     function clearAllProducts() {
@@ -425,7 +425,6 @@
         startPendingDeletion(removed, "Semua data dihapus.");
         state.products = [];
         state.copiedCodes.clear();
-        closeClearConfirm();
         buildRackOptions();
         renderProducts();
     }
@@ -688,17 +687,11 @@
             if (event.target === el("opnameScannerArea")) closeScanner();
         });
         el("opnameTorchButton").addEventListener("click", toggleTorch);
-        el("opnameCancelClear").addEventListener("click", closeClearConfirm);
-        el("opnameConfirmClear").addEventListener("click", clearAllProducts);
-        el("opnameConfirmModal").addEventListener("click", event => {
-            if (event.target === el("opnameConfirmModal")) closeClearConfirm();
-        });
         el("opnameUndoAction").addEventListener("click", undoDeletion);
 
         document.addEventListener("keydown", event => {
             if (event.key === "Escape") {
                 if (!el("opnameScannerArea").hidden) closeScanner();
-                if (!el("opnameConfirmModal").hidden) closeClearConfirm();
             }
         });
     }
