@@ -555,15 +555,7 @@ async function handleProductUpload(file) {
 
         await renderProducts();
       
-      showProductLoadingSuccess(
-        products.length
-);
-
-setTimeout(function() {
-
-    hideProductLoading();
-
-}, 1200);
+      showProductLoadingSuccess(products.length);
 
     } catch (error) {
 
@@ -995,30 +987,15 @@ function showProductLoading(message = "Loading") {
 
 function showProductLoadingSuccess(total) {
 
-    const popup =
-        document.getElementById(
-            "productLoadingPopup"
-        );
+    hideProductLoading();
 
-    if (!popup) {
-        return;
-    }
-
-    popup.innerHTML = `
-        <div class="product-loading-box success">
-
-            <div class="product-loading-check">
-                ✓
-            </div>
-
-            <div class="product-loading-text">
-                ${total.toLocaleString("id-ID")} produk berhasil di muat
-            </div>
-
-        </div>
-    `;
-
-    popup.classList.add("success");
+    window.showAppAlert(
+        `${total.toLocaleString("id-ID")} produk berhasil di muat`,
+        {
+            title: "Berhasil",
+            type: "success"
+        }
+    );
 }
 
 function hideProductLoading() {
@@ -1295,10 +1272,6 @@ async function initMasterProduk() {
         if (showInitialPopup && totalProductData > 0) {
 
             showProductLoadingSuccess(totalProductData);
-
-            setTimeout(function() {
-                hideProductLoading();
-            }, 1200);
 
         } else if (showInitialPopup) {
 
