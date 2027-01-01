@@ -1429,6 +1429,16 @@
         }
     }
 
+    function returnToMainListAfterChange(render = true) {
+        const returnToAdd = state.detailReturnToAdd;
+        state.detailReturnToAdd = null;
+        state.activeDetailKey = null;
+        state.currentPage = 1;
+
+        if (returnToAdd) returnToAdd();
+        if (render) renderRecords();
+    }
+
     function createDetailView(group, currentDate) {
         const view = el("expiredDetailView");
         if (!view) return;
@@ -1646,7 +1656,8 @@
                 }
             ],
             confirmText: "Eksekusi",
-            cancelText: "Batal"
+            cancelText: "Batal",
+            destructive: true
         });
 
         if (confirmed) await executeInlineProduct(group);
@@ -2328,7 +2339,8 @@
                 }
             ],
             confirmText: "Eksekusi",
-            cancelText: "Batal"
+            cancelText: "Batal",
+            destructive: true
         });
         if (!confirmed) return;
 
@@ -2958,8 +2970,9 @@
                 return;
             }
 
-            await loadRecords();
+            await loadRecords(true);
             closeModal();
+            returnToMainListAfterChange();
             showSuccess("Berhasil! Data expired telah diperbarui.");
         } catch (error) {
             setLookupMessage(
@@ -3065,8 +3078,9 @@
             state.drafts = [];
             clearDraftHighlights();
             await loadRecords(true);
-            highlightSavedRecords(savedRecordIds);
             closeModal();
+            returnToMainListAfterChange(false);
+            highlightSavedRecords(savedRecordIds);
 
             if (savedCount > 0) {
                 let message =
