@@ -977,10 +977,6 @@
     display: none !important;
 }
 
-.expired-input-warning.is-blinking .expired-input-warning-text {
-    animation: expired-filter-warning-blink 0.5s ease-in-out 3;
-}
-
 .expired-autocomplete-wrap {
     position: relative;
     flex: 1 1 auto;
@@ -2637,7 +2633,8 @@
     opacity: 1;
 }
 
-.expired-status-filter-warning.is-blinking .expired-status-filter-warning-text {
+.expired-input-warning.is-blinking,
+.expired-status-filter-warning.is-blinking {
     animation: expired-filter-warning-blink 0.5s ease-in-out 3;
 }
 
