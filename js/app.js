@@ -401,7 +401,7 @@ const pageStylesheets = new Map([
     ["master-data", "css/master/master-produk.css?v=19"],
     ["stok-toko", "css/master/stok-toko.css?v=20"],
     ["stok-gudang", "css/master/stok-gudang.css?v=20"],
-    ["data-expired", "css/laporan/data-expired.css?v=79"],
+    ["data-expired", "css/laporan/data-expired.css?v=80"],
     ["opname", "css/opname.css?v=2"]
 ]);
 const pageStylesheetPromises = new Map();
